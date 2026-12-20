@@ -14,7 +14,7 @@ class PasswordResetTokenRepository(BaseRepository[PasswordResetToken]):
     def get_by_hash(self, token_hash: str) -> PasswordResetToken | None:
         statement = select(PasswordResetToken).where(
             PasswordResetToken.token_hash == token_hash
-        )
+        ).with_for_update()
         return self.db.scalar(statement)
 
     def invalidate_user_tokens(

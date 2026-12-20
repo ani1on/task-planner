@@ -622,3 +622,184 @@ def test_websocket_requires_valid_token() -> None:
         client.websocket_connect("/ws?token=invalid") as websocket,
     ):
         websocket.receive_json()
+
+
+def test_repeated_deadlines_do_not_drift(auth_client):
+    start = datetime(2026, 1, 1, 9, tzinfo=timezone.utc)
+    project = create_project(auth_client)
+    task = create_task(
+        auth_client,
+        project["id"],
+        start_at=start.isoformat(),
+        due_at=(start + timedelta(hours=1)).isoformat(),
+    )
+    response = auth_client.put(
+        f"/tasks/{task['id']}/recurrence",
+        json={"frequency": "daily", "start_at": start.isoformat()},
+    )
+    assert response.status_code == 200
+    for day in range(1, 4):
+        task = auth_client.post(f"/tasks/{task['id']}/next-occurrence").json()
+        assert parse_utc_datetime(task["start_at"]) == start + timedelta(days=day)
+        assert parse_utc_datetime(task["due_at"]) == start + timedelta(
+            days=day, hours=1
+        )
+
+
+def test_parent_and_patch_validation(auth_client):
+    first = create_project(auth_client)["id"]
+    second = create_project(auth_client, "Second")["id"]
+    task = create_task(auth_client, first, start_at="2026-01-03T10:00:00Z")
+    child = create_task(auth_client, first, parent_task_id=task["id"])
+    other = create_task(auth_client, second)
+    path = f"/tasks/{task['id']}"
+    for data in (
+        {"parent_task_id": task["id"]},
+        {"parent_task_id": child["id"]},
+        {"due_at": "2026-01-01T10:00:00Z"},
+        {"title": "   "},
+        {"title": None},
+        {"position": None},
+        {"status": None},
+    ):
+        assert auth_client.patch(path, json=data).status_code == 422
+    assert (
+        auth_client.patch(path, json={"parent_task_id": other["id"]}).status_code == 404
+    )
+    assert (
+        auth_client.post(
+            "/tasks",
+            json={"title": "T", "project_id": first, "parent_task_id": other["id"]},
+        ).status_code
+        == 404
+    )
+    assert (
+        auth_client.patch(
+            path, json={"description": None, "start_at": None}
+        ).status_code
+        == 200
+    )
+
+
+def test_project_icon_and_viewer_recurrence(auth_client, other_client):
+    project = auth_client.post(
+        "/projects", json={"name": "Test", "icon": "code"}
+    ).json()
+    path = f"/projects/{project['id']}"
+    assert project["icon"] == "code"
+    assert auth_client.patch(path, json={"icon": "unknown"}).status_code == 422
+    assert auth_client.patch(path, json={"icon": "star"}).status_code == 200
+    viewer = other_client.get("/auth/me").json()
+    auth_client.post(
+        path + "/members", json={"email": viewer["email"], "role": "viewer"}
+    )
+    assert other_client.get(path).json()["icon"] == "star"
+    task = create_task(auth_client, project["id"])
+    assert (
+        other_client.put(
+            f"/tasks/{task['id']}/recurrence",
+            json={"frequency": "daily", "start_at": "2026-01-01T10:00:00Z"},
+        ).status_code
+        == 403
+    )
+
+
+def test_realtime_commit_and_rollback(monkeypatch):
+    from server.app.database import SessionLocal
+    from server.app.realtime import bus
+
+    messages = []
+    monkeypatch.setattr(bus, "_send", lambda *args: messages.append(args))
+    with SessionLocal() as db:
+        db.begin()
+        bus.publish(db, "user:1", "discard", {})
+        db.rollback()
+        bus.publish(
+            db, "user:1", "saved", {"date": datetime(2026, 1, 1, tzinfo=timezone.utc)}
+        )
+        assert not messages
+        db.commit()
+    assert len(messages) == 1
+    assert messages[0][1] == "saved"
+    assert isinstance(messages[0][2]["date"], str)
+
+
+def test_reminders_are_scoped_and_locked(auth_client, other_client):
+    from server.app.database import SessionLocal, engine
+    from server.app.services.reminder import ReminderService
+
+    task = create_task(auth_client, create_project(auth_client)["id"])
+    user = auth_client.get("/auth/me").json()["id"]
+    reminder = auth_client.post(
+        "/reminders", json={"task_id": task["id"], "remind_at": "2026-01-01T10:00:00Z"}
+    ).json()
+    assert other_client.post("/reminders/process-due").json()["processed"] == 0
+    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    with SessionLocal() as first, SessionLocal() as second:
+        assert ReminderService(first).process_due(now, user) == 1
+        if engine.dialect.name == "postgresql":
+            assert ReminderService(second).process_due(now, user) == 0
+        first.commit()
+        assert ReminderService(second).process_due(now, user) == 0
+    assert auth_client.get(f"/reminders/{reminder['id']}").json()["status"] == "sent"
+
+
+def test_automatic_room_subscription(auth_client):
+    from server.app.realtime import manager, project_room
+
+    project = create_project(auth_client)
+    room = project_room(project["id"])
+    with auth_client.websocket_connect(
+        "/ws", headers={"Authorization": f"Bearer {auth_token(auth_client)}"}
+    ) as socket:
+        socket.send_json({"action": "ping"})
+        assert socket.receive_json()["event"] == "pong"
+        assert manager.room_size(room) == 1
+
+
+def test_refresh_persists_session_and_logout():
+    from uuid import uuid4
+
+    client = TestClient(app)
+    name = uuid4().hex[:12]
+    body = {"email": f"{name}@example.org", "password": "local-test-123"}
+    assert (
+        client.post("/auth/register", json={**body, "nick_name": name}).status_code
+        == 201
+    )
+    token = client.post("/auth/login", json=body).json()["refresh_token"]
+    for _ in range(2):
+        data = {"refresh_token": token}
+        response = client.post("/auth/refresh", json=data)
+        assert response.status_code == 200
+        assert client.post("/auth/refresh", json=data).status_code == 401
+        token = response.json()["refresh_token"]
+    assert client.post("/auth/logout", json={"refresh_token": token}).status_code == 200
+    assert (
+        client.post("/auth/refresh", json={"refresh_token": token}).status_code == 401
+    )
+
+
+def test_password_reset_flow(auth_client, monkeypatch):
+    from server.app.services.email import EmailService
+
+    codes = []
+    monkeypatch.setattr(
+        EmailService,
+        "send_password_reset_email",
+        lambda self, email, reset_token: codes.append(reset_token),
+    )
+    email = auth_client.get("/auth/me").json()["email"]
+    assert (
+        auth_client.post("/auth/forgot-password", json={"email": email}).status_code
+        == 200
+    )
+    data = {"token": codes[0], "new_password": "planner-new-password"}
+    assert auth_client.post("/auth/reset-password", json=data).status_code == 200
+    assert auth_client.post("/auth/reset-password", json=data).status_code == 400
+    assert (
+        auth_client.post(
+            "/auth/login", json={"email": email, "password": data["new_password"]}
+        ).status_code
+        == 200
+    )

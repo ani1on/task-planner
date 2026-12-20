@@ -11,7 +11,7 @@ from .base import BaseDialog
 
 
 class ProfileDialog(BaseDialog):
-    """Диалог редактирования никнейма и аватара."""
+    """Диалог редактирования никнейма."""
 
     def __init__(
         self,
@@ -30,15 +30,7 @@ class ProfileDialog(BaseDialog):
         )
         self.nick_name_field.field.setText(user.get("nick_name") or "")
 
-        self.avatar_field = FormField(
-            "Ссылка на аватар",
-            TextInput("https://..."),
-            hint="Необязательно",
-        )
-        self.avatar_field.field.setText(user.get("avatar_url") or "")
-
         self.layout.addWidget(self.nick_name_field)
-        self.layout.addWidget(self.avatar_field)
 
         buttons = QHBoxLayout()
 
@@ -57,11 +49,4 @@ class ProfileDialog(BaseDialog):
         self.nick_name_field.field.setFocus()
 
     def values(self) -> dict:
-        data = {"nick_name": self.nick_name_field.value().strip()}
-
-        avatar_url = self.avatar_field.value().strip()
-
-        if avatar_url:
-            data["avatar_url"] = avatar_url
-
-        return data
+        return {"nick_name": self.nick_name_field.value().strip()}

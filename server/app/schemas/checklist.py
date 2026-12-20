@@ -2,14 +2,16 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 
-class ChecklistCreate(BaseModel):
+
+class ChecklistCreate(WriteModel):
     task_id: int
     title: str = Field(min_length=1, max_length=255)
     position: int = 0
 
 
-class ChecklistUpdate(BaseModel):
+class ChecklistUpdate(WriteModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     position: int | None = None
 
@@ -25,12 +27,12 @@ class ChecklistResponse(BaseModel):
     updated_at: datetime
 
 
-class ChecklistItemCreate(BaseModel):
+class ChecklistItemCreate(WriteModel):
     content: str = Field(min_length=1, max_length=500)
     position: int = 0
 
 
-class ChecklistItemUpdate(BaseModel):
+class ChecklistItemUpdate(WriteModel):
     content: str | None = Field(default=None, min_length=1, max_length=500)
     is_completed: bool | None = None
     position: int | None = None

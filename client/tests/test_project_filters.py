@@ -149,16 +149,18 @@ def test_projects_page_searches_by_name_and_description(qapp):
     assert set(page._project_cards) == {2}
 
 
-def test_project_card_keeps_status_dropdown_without_archive_or_progress_buttons(qapp):
+def test_project_card_direct_status_selection(qapp):
     card = ProjectCard({
         "id": 1,
         "name": "Проект",
         "status": "active",
     })
 
-    assert card.status_combo.findData("archived") >= 0
-    button_texts = [button.text().casefold() for button in card.findChildren(QPushButton)]
-    assert not any("архив" in text or "прогресс" in text for text in button_texts)
+    archived = card.status_combo.item(card.status_combo.findData("archived"))
+    assert archived.text() == "В архиве"
+    archived.click()
+    assert card.status_combo.currentData() == "archived"
+    assert not any("прогресс" in b.text().casefold() for b in card.findChildren(QPushButton))
 
 
 def test_task_with_subtasks_cannot_be_completed(qapp):
@@ -233,31 +235,34 @@ def test_notes_page_filters_project_and_shows_all(qapp):
 
 def test_calendar_filters_project_and_shows_all(qapp):
     page = CalendarPage(api=_api())
-    page._set_data({
-        "events": [
-            {
-                "id": event_id,
-                "kind": "event",
-                "day": event_id,
-                "month": page.month,
-                "year": page.year,
-                "title": f"Событие {event_id}",
-                "time": "",
-                "project_id": 2 if event_id == 1 else 1,
-            }
-            for event_id in range(1, 7)
-        ],
-        "event_models": {},
-        "task_models": {},
-        "projects": [Project(id=1, name="Task Planner"), Project(id=2, name="Документация")],
-    })
+    page._set_data(
+        {
+            "events": [
+                {
+                    "id": event_id,
+                    "kind": "event",
+                    "day": event_id,
+                    "month": page.month,
+                    "year": page.year,
+                    "title": f"Событие {event_id}",
+                    "time": "",
+                    "project_id": 2 if event_id == 1 else 1,
+                }
+                for event_id in range(1, 7)
+            ],
+            "event_models": {},
+            "task_models": {},
+            "projects": [
+                Project(id=1, name="Task Planner"),
+                Project(id=2, name="Документация"),
+            ],
+        }
+    )
 
     def visible_events():
         days = calendar.monthrange(page.year, page.month)[1]
         return [
-            event
-            for day in range(1, days + 1)
-            for event in page._month_events(day)
+            event for day in range(1, days + 1) for event in page._month_events(day)
         ]
 
     assert len(visible_events()) == 6
@@ -267,3 +272,86 @@ def test_calendar_filters_project_and_shows_all(qapp):
 
     page.project_combo.setCurrentIndex(0)
     assert len(visible_events()) == 6
+
+
+def test_project_icon_roundtrip(qapp):
+    from client.api.mapper import project_from_dict, project_view
+    from client.ui.dialogs.project import ProjectDialog
+
+    project = project_from_dict({"id": 42, "name": "New", "icon": "star"})
+    dialog = ProjectDialog(project)
+    assert dialog.payload()["icon"] == "star"
+    card = ProjectCard(project_view(project))
+    assert card.icon_combo.currentData() == "star"
+    card.icon_combo.setCurrentIndex(card.icon_combo.findData("code"))
+    changes = []
+    card.save_requested.connect(lambda _id, fields: changes.append(fields))
+    card.save()
+    assert changes[0]["icon"] == "code"
+    assert not card.color_dot.pixmap().isNull()
+
+
+def test_local_preferences_and_photo(qapp, tmp_path, monkeypatch):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtGui import QImage
+
+    from client.ui.pages import settings_page
+
+    prefs = tmp_path / "settings.ini"
+    monkeypatch.setattr(
+        settings_page,
+        "QSettings",
+        lambda *_: QSettings(str(prefs), QSettings.IniFormat),
+    )
+    photo = str(tmp_path / "photo.png")
+    img = QImage(100, 80, QImage.Format_RGB32)
+    img.fill(0x567890)
+    assert img.save(photo)
+    monkeypatch.setattr(
+        settings_page.QFileDialog, "getOpenFileName", lambda *_: (photo, "")
+    )
+    user = {"id": 123, "nick_name": "Anna"}
+    page = settings_page.SettingsPage(user)
+    page._choose_photo()
+    page.accent_combo.setCurrentIndex(1)
+    page.accent_combo.activated.emit(1)
+    page.start_combo.setCurrentIndex(2)
+    page.start_combo.activated.emit(2)
+    page.local.sync()
+    restored = settings_page.SettingsPage(user)
+    assert restored.accent_combo.currentData() == "ocean"
+    assert restored.start_combo.currentData() == "kanban"
+    assert not restored.profile_avatar.pixmap().isNull()
+    assert not settings_page.SettingsPage({"id": 456}).local.contains("photo")
+    restored._remove_photo()
+    assert not restored.local.contains("photo")
+
+
+def test_search_selection_and_no_matches(qapp):
+    from client.ui.components.choice import SearchDialog
+
+    dialog = SearchDialog("Проект", ["Наука", "Рабочие задачи", "Рабочий план"])
+    dialog.search.setText("РАБ")
+    assert dialog.results.currentRow() == 1
+    dialog.move_cursor(1)
+    assert dialog.results.currentRow() == 2
+    dialog.search.setText("ничего")
+    dialog.choose()
+    assert not dialog.result()
+    dialog.search.setText("план раб")
+    dialog.choose()
+    assert dialog.result() == dialog.DialogCode.Accepted
+    assert dialog.results.currentRow() == 2
+
+
+def test_task_shortcuts_and_priority(qapp):
+    from PySide6.QtCore import QDate
+
+    from client.ui.dialogs.task import TaskDialog
+
+    dialog = TaskDialog([Project(1,"Тест")])
+    dialog.priority_combo.item(2).click()
+    assert dialog.priority_combo.currentData() == "high"
+    dialog.quick_due(1)
+    assert dialog.due_check.isChecked()
+    assert dialog.due_edit.date() == QDate.currentDate().addDays(1)

@@ -280,7 +280,55 @@ def _eye_off(painter: QPainter, size: float):
     )
 
 
+def _star(painter, size):
+    path = QPainterPath()
+    for i in range(10):
+        radius = size * (0.41 if i % 2 == 0 else 0.21)
+        angle = math.pi * (i / 5 - 0.5)
+        point = QPointF(
+            size / 2 + radius * math.cos(angle), size / 2 + radius * math.sin(angle)
+        )
+        if i:
+            path.lineTo(point)
+        else:
+            path.moveTo(point)
+    path.closeSubpath()
+    painter.drawPath(path)
+
+
+def _heart(painter, size):
+    painter.scale(size / 24, size / 24)
+    path = QPainterPath(QPointF(12, 21))
+    path.cubicTo(10, 19, 2, 14, 2, 8)
+    path.cubicTo(2, 2, 9, 1, 12, 6)
+    path.cubicTo(15, 1, 22, 2, 22, 8)
+    path.cubicTo(22, 14, 14, 19, 12, 21)
+    painter.drawPath(path)
+
+
+def _code(painter, size):
+    painter.scale(size / 24, size / 24)
+    for x, end in [(7, 2), (17, 22)]:
+        painter.drawLine(x, 7, end, 12)
+        painter.drawLine(x, 17, end, 12)
+    painter.drawLine(14, 4, 10, 20)
+
+
+def _flag(painter, size):
+    painter.scale(size / 24, size / 24)
+    painter.drawLine(5, 3, 5, 21)
+    path = QPainterPath(QPointF(5, 4))
+    path.cubicTo(10, 1, 14, 7, 20, 4)
+    path.lineTo(20, 14)
+    path.cubicTo(14, 17, 10, 11, 5, 14)
+    painter.drawPath(path)
+
+
 _DRAWERS = {
+    "star": _star,
+    "heart": _heart,
+    "code": _code,
+    "flag": _flag,
     "grid": _grid,
     "list": _list,
     "columns": _columns,

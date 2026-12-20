@@ -94,6 +94,7 @@ class NotificationService:
         notification = self.notifications.create(notification)
 
         publish(
+            self.db,
             user_room(user_id),
             NOTIFICATION_CREATED,
             {

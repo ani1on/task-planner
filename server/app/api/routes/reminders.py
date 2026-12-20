@@ -52,7 +52,7 @@ def process_due_reminders(
 ) -> ReminderProcessResponse:
     service = ReminderService(db)
 
-    processed = service.process_due()
+    processed = service.process_due(user_id=current_user.id)
 
     db.commit()
 

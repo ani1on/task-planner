@@ -14,9 +14,9 @@ from .avatar import Avatar
 from .nav_button import NavButton
 
 NAV_ITEMS = [
-    ("dashboard", "Дашборд", "grid"),
+    ("dashboard", "Обзор", "grid"),
     ("tasks", "Задачи", "list"),
-    ("kanban", "Канбан", "columns"),
+    ("kanban", "Доска", "columns"),
     ("projects", "Проекты", "folder"),
     ("calendar", "Календарь", "calendar"),
     ("activity", "Активность", "clock"),
@@ -36,14 +36,14 @@ class Sidebar(QFrame):
         super().__init__(parent)
 
         self.setObjectName("Sidebar")
-        self.setFixedWidth(244)
+        self.setFixedWidth(228)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 20, 16, 16)
-        layout.setSpacing(6)
+        layout.setSpacing(4)
 
         layout.addLayout(self._build_logo())
-        layout.addSpacing(14)
+        layout.addSpacing(9)
 
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
@@ -51,7 +51,12 @@ class Sidebar(QFrame):
         self.buttons: dict[str, NavButton] = {}
 
         for key, label, icon_name in NAV_ITEMS:
+            if key in ("dashboard","activity"):
+                section = QLabel("РАБОТА" if key=="dashboard" else "ЕЩЁ")
+                section.setObjectName("NavSection")
+                layout.addWidget(section)
             button = NavButton(label, icon_name)
+            button.setIcon(make_icon(icon_name, "#bcc9de",19))
             button.clicked.connect(
                 lambda _checked=False, name=key: self.navigate.emit(name)
             )
@@ -83,7 +88,7 @@ class Sidebar(QFrame):
         layout = QHBoxLayout()
         layout.setSpacing(10)
 
-        mark = QLabel("TP")
+        mark = QLabel("✓")
         mark.setObjectName("LogoMark")
         mark.setFixedSize(34, 34)
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -110,6 +115,7 @@ class Sidebar(QFrame):
         self.profile_name.setObjectName("ProfileName")
 
         self.profile_email = QLabel()
+        self.profile_email.setObjectName("ProfileEmail")
         self.profile_email.setProperty("role", "muted")
 
         text_layout.addWidget(self.profile_name)
@@ -139,7 +145,8 @@ class Sidebar(QFrame):
 
         self.avatar.set_name(name)
         self.profile_name.setText(name)
-        self.profile_email.setText(email)
+        self.profile_email.setToolTip(email)
+        self.profile_email.setText(self.profile_email.fontMetrics().elidedText(email, Qt.ElideRight, 102))
 
     def set_active(self, key: str):
         button = self.buttons.get(key)

@@ -2,6 +2,7 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QLabel,
     QMenu,
     QPushButton,
 )
@@ -48,7 +49,19 @@ class Header(QFrame):
 
         self.avatar_menu = QMenu(self)
 
+        self.location = QLabel()
+        self.location.setProperty("role", "card-title")
+        self.jump = QPushButton("Быстрый переход    Ctrl+K")
+        self.jump.setIcon(make_icon("search"))
+        self.jump.setProperty("variant", "secondary")
+        self.jump.setCursor(Qt.PointingHandCursor)
+        layout.addWidget(self.jump)
+        layout.addWidget(self.location)
         layout.addStretch()
+        self.connection = QLabel("Подключение…")
+        self.connection.setObjectName("SyncState")
+        self.connection.setProperty("role", "muted")
+        layout.addWidget(self.connection)
         layout.addWidget(notifications)
         layout.addWidget(self.unread_badge)
         layout.addWidget(self.avatar)

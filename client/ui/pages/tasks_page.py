@@ -1,9 +1,8 @@
-﻿from datetime import date, datetime
+from datetime import date, datetime
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QComboBox,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
@@ -23,6 +22,7 @@ from client.ui.components import (
     SecondaryButton,
     TaskCard,
 )
+from client.ui.components.choice import Choice
 from client.ui.crud_actions import TaskActionsMixin
 from client.ui.error_handler import error_message
 from client.ui.icons import make_icon
@@ -85,25 +85,31 @@ class TasksPage(TaskActionsMixin, BasePage):
         self.active_filter = "all"
         self.projects: list = []
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.setMinimumWidth(220)
         self.project_combo.setToolTip("Фильтр по проекту")
         self.project_combo.currentIndexChanged.connect(self._on_project_changed)
-        self.add_action(self.project_combo)
+        filters = QHBoxLayout()
+        filters.setSpacing(8)
+        filters.setContentsMargins(28, 0, 28, 8)
+        filters.addWidget(self.project_combo)
+        self.layout().insertLayout(1, filters)
 
-        self.tag_combo = QComboBox()
+        self.tag_combo = Choice(search="Тег")
         self.tag_combo.setMinimumWidth(150)
         self.tag_combo.setToolTip("Фильтр по тегу")
         self.tag_combo.addItem("Все теги", None)
         self.tag_combo.currentIndexChanged.connect(
             lambda _index: self._render_tasks()
         )
-        self.add_action(self.tag_combo)
+        filters.addWidget(self.tag_combo)
+        filters.addStretch()
 
         self.search_input = QLineEdit()
         self.search_input.setObjectName("SearchInput")
         self.search_input.setPlaceholderText("Поиск задач")
         self.search_input.setFixedWidth(190)
+        self.search_input.setClearButtonEnabled(True)
         self.search_input.addAction(
             make_icon("search"),
             QLineEdit.ActionPosition.LeadingPosition,
@@ -111,7 +117,11 @@ class TasksPage(TaskActionsMixin, BasePage):
         self.search_input.textChanged.connect(
             lambda _text: self._render_tasks()
         )
-        self.add_action(self.search_input)
+        filters.addWidget(self.search_input)
+        self.reset = SecondaryButton("Сбросить")
+        self.reset.clicked.connect(self.reset_filters)
+        self.reset.setEnabled(False)
+        filters.addWidget(self.reset)
 
         create_button = PrimaryButton("Новая задача", "plus")
         create_button.clicked.connect(self._create_task)
@@ -256,6 +266,19 @@ class TasksPage(TaskActionsMixin, BasePage):
         self._refresh_tag_filter()
         self._render_tasks()
 
+    def reset_filters(self):
+        for widget in (self.search_input,self.project_combo,self.tag_combo):
+            widget.blockSignals(True)
+        self.search_input.clear()
+        self.project_combo.setCurrentIndex(0)
+        self.tag_combo.setCurrentIndex(0)
+        for widget in (self.search_input,self.project_combo,self.tag_combo):
+            widget.blockSignals(False)
+        self.active_filter = "all"
+        self.filter_group.button(0).setChecked(True)
+        self._refresh_tag_filter()
+        self._render_tasks()
+
     def _render_tasks(self):
         clear_layout(self.tasks_layout)
         self._task_cards = {}
@@ -263,6 +286,7 @@ class TasksPage(TaskActionsMixin, BasePage):
         project_id = self.project_combo.currentData()
         selected_tag = self.tag_combo.currentData()
         query = self.search_input.text().strip().casefold()
+        self.reset.setEnabled(bool(query or self.active_filter!="all" or project_id is not None or selected_tag is not None))
         filtered = [
             task
             for task in self.all_tasks
@@ -316,16 +340,7 @@ class TasksPage(TaskActionsMixin, BasePage):
     def show_task(self, task_id: int):
         """Переключает фильтр на 'Все' и прокручивает к задаче."""
         self._pending_task_id = task_id
-        self.active_filter = "all"
-        self.project_combo.setCurrentIndex(0)
-
-        # Переключаем чипс-фильтр
-        for index, (key, _) in enumerate(FILTERS):
-            if key == "all":
-                self.filter_group.button(index).setChecked(True)
-                break
-
-        self._render_tasks()
+        self.reset_filters()
 
     def _focus_task(self):
         if self._pending_task_id is None or not self._tasks_loaded:

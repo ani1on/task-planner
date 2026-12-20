@@ -1,7 +1,13 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..core.errors import AppException
-from ..core.time import utcnow
+from ..core.time import ensure_utc, utcnow
+from ..models.project import Project
 from ..models.tag import Tag
 from ..models.task import Task
 from ..models.task_tag import TaskTag
@@ -65,6 +71,46 @@ class TaskService:
 
         return task
 
+    @staticmethod
+    def _validate_dates(start: datetime | None, due: datetime | None) -> None:
+        if start and due and ensure_utc(due) < ensure_utc(start):
+            raise AppException(
+                status_code=422,
+                detail="Deadline precedes start",
+                code="invalid_task_time",
+            )
+
+    def _validate_parent(
+        self, project_id: int, parent_id: int | None, task_id: int | None = None
+    ) -> None:
+        if parent_id is None:
+            return
+        # Serialize concurrent reparenting within the same project.
+        self.db.execute(
+            select(Project.id).where(Project.id == project_id).with_for_update()
+        )
+        visited = {task_id}
+        while parent_id is not None:
+            if parent_id in visited:
+                raise AppException(
+                    status_code=422, detail="Circular task hierarchy", code="task_cycle"
+                )
+            visited.add(parent_id)
+            row = self.db.execute(
+                select(Task.parent_task_id).where(
+                    Task.id == parent_id,
+                    Task.project_id == project_id,
+                    Task.deleted_at.is_(None),
+                )
+            ).first()
+            if row is None:
+                raise AppException(
+                    status_code=404,
+                    detail="Parent task not found",
+                    code="parent_task_not_found",
+                )
+            parent_id = row.parent_task_id
+
     def create(
         self,
         user_id: int,
@@ -84,15 +130,8 @@ class TaskService:
         if data.assignee_id is not None:
             self._check_assignee(data.project_id, data.assignee_id)
 
-        if data.parent_task_id is not None:
-            parent = self.tasks.get_for_user(data.parent_task_id, user_id)
-
-            if parent is None:
-                raise AppException(
-                    status_code=404,
-                    detail="Parent task not found",
-                    code="parent_task_not_found",
-                )
+        self._validate_parent(data.project_id, data.parent_task_id)
+        self._validate_dates(data.start_at, data.due_at)
 
         task = Task(
             project_id=data.project_id,
@@ -131,6 +170,7 @@ class TaskService:
             self._notify_assignee(user_id, task)
 
         publish(
+            self.db,
             project_room(task.project_id),
             events.TASK_CREATED,
             {
@@ -153,13 +193,16 @@ class TaskService:
 
         changes = data.model_dump(exclude_unset=True)
 
+        if "parent_task_id" in changes:
+            self._validate_parent(task.project_id, changes["parent_task_id"], task.id)
+        self._validate_dates(
+            changes.get("start_at", task.start_at), changes.get("due_at", task.due_at)
+        )
+
         if "assignee_id" in changes and changes["assignee_id"] is not None:
             self._check_assignee(task.project_id, changes["assignee_id"])
 
-        old_values = {
-            field: getattr(task, field)
-            for field in changes
-        }
+        old_values = {field: getattr(task, field) for field in changes}
 
         old_status = task.status
         old_assignee_id = task.assignee_id
@@ -194,6 +237,7 @@ class TaskService:
             self._notify_assignee(user_id, task)
 
             publish(
+                self.db,
                 project_room(task.project_id),
                 events.TASK_ASSIGNED,
                 {
@@ -222,6 +266,7 @@ class TaskService:
                 )
 
         publish(
+            self.db,
             project_room(task.project_id),
             events.TASK_UPDATED,
             {
@@ -242,6 +287,15 @@ class TaskService:
     ) -> None:
         self.access.require_role(task.project_id, user_id, "member")
 
+        # Keep children visible as root tasks when a parent is soft-deleted.
+        self.db.execute(
+            select(Project.id).where(Project.id == task.project_id).with_for_update()
+        )
+        self.db.execute(
+            update(Task)
+            .where(Task.parent_task_id == task.id)
+            .values(parent_task_id=None)
+        )
         task.deleted_at = utcnow()
 
         self.db.flush()
@@ -257,6 +311,7 @@ class TaskService:
         )
 
         publish(
+            self.db,
             project_room(task.project_id),
             events.TASK_DELETED,
             {
@@ -270,10 +325,10 @@ class TaskService:
     # ------------------------------------------------------------------
 
     def list_subtasks(self, task: Task) -> list[Task]:
-        return self.tasks.list_subtasks(task.id)
+        return self.tasks.list_subtasks(task.id, task.project_id)
 
     def subtask_progress(self, task: Task) -> tuple[int, int]:
-        subtasks = self.tasks.list_subtasks(task.id)
+        subtasks = self.tasks.list_subtasks(task.id, task.project_id)
 
         total = len(subtasks)
         completed = sum(1 for subtask in subtasks if subtask.status == "done")
@@ -291,9 +346,10 @@ class TaskService:
         if data.assignee_id is not None:
             self._check_assignee(parent.project_id, data.assignee_id)
 
+        self._validate_dates(data.start_at, data.due_at)
         subtask = Task(
             project_id=parent.project_id,
-            created_by_id=parent.created_by_id,
+            created_by_id=user_id,
             parent_task_id=parent.id,
             assignee_id=data.assignee_id,
             title=data.title,
@@ -324,6 +380,7 @@ class TaskService:
         )
 
         publish(
+            self.db,
             project_room(subtask.project_id),
             events.TASK_CREATED,
             {

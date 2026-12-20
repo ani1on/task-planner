@@ -15,14 +15,17 @@ from client.api.models import Dashboard, Task
 from client.core.constants import PROJECT_COLORS
 from client.core.worker import run_async
 from client.services.dashboard import DashboardService
+from client.services.projects import ProjectService
 from client.services.tasks import TaskService
 from client.ui.components import (
     EmptyState,
+    PrimaryButton,
     ProgressBar,
     SectionTitle,
     StatCard,
     TaskCard,
 )
+from client.ui.components.project_icon import IconTile
 from client.ui.crud_actions import TaskActionsMixin
 from client.ui.error_handler import error_message
 
@@ -45,9 +48,7 @@ class ProjectProgressRow(QFrame):
         header.setSpacing(8)
 
         color = PROJECT_COLORS.get(project.get("color"), PROJECT_COLORS["blue"])
-        dot = QFrame()
-        dot.setFixedSize(10, 10)
-        dot.setStyleSheet(f"background-color: {color}; border-radius: 5px;")
+        dot = IconTile(project.get("icon", "folder"), color)
 
         name = QLabel(project.get("name", ""))
         name.setProperty("role", "task-title")
@@ -77,10 +78,14 @@ class DashboardPage(TaskActionsMixin, BasePage):
         user_id: int | None = None,
         parent=None,
     ):
-        super().__init__("Дашборд", "Обзор задач, проектов и активности")
+        super().__init__("Обзор", "Ближайшие задачи и прогресс команды")
 
         self.api = api
         self.user_id = user_id
+        self.project_service = ProjectService(api)
+        add = PrimaryButton("Новая задача", "plus")
+        add.clicked.connect(lambda: self.open_task_dialog())
+        self.add_action(add)
         self.dashboard_service = DashboardService(api)
         self.task_service = TaskService(api)
 
@@ -185,10 +190,10 @@ class DashboardPage(TaskActionsMixin, BasePage):
         layout.setSpacing(12)
         self._task_cards = {}
 
-        layout.addWidget(SectionTitle("Задачи на сегодня"))
+        layout.addWidget(SectionTitle("Ближайшие задачи"))
 
         if not tasks:
-            layout.addWidget(EmptyState("На сегодня задач нет"))
+            layout.addWidget(EmptyState("Ближайших задач нет"))
         else:
             for task in tasks:
                 card = TaskCard(task)

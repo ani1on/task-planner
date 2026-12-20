@@ -61,6 +61,14 @@ class ConnectionManager:
         connections = list(self._rooms.get(room, set()))
 
         for websocket in connections:
+            if room.startswith("user:"):
+                payload = message["payload"]
+                if message["event"] == "MEMBER_REMOVED":
+                    await self.leave(websocket, f"project:{payload['project_id']}")
+                elif message["event"] == "MEMBER_ADDED":
+                    await self.join(websocket, f"project:{payload['project_id']}")
+                elif message["event"] == "PROJECT_UPDATED":
+                    await self.join(websocket, f"project:{payload['id']}")
             try:
                 await websocket.send_json(message)
             except Exception:

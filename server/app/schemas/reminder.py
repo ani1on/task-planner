@@ -1,20 +1,24 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from .common import WriteModel
 
 ReminderChannel = Literal["desktop", "email", "in_app"]
 ReminderStatus = Literal["pending", "sent", "cancelled"]
 
 
-class ReminderCreate(BaseModel):
+class ReminderCreate(WriteModel):
+    nullable: ClassVar[set[str]] = {"task_id", "event_id"}
     task_id: int | None = None
     event_id: int | None = None
     remind_at: datetime
     channel: ReminderChannel = "desktop"
 
 
-class ReminderUpdate(BaseModel):
+class ReminderUpdate(WriteModel):
+    nullable: ClassVar[set[str]] = {"task_id", "event_id"}
     remind_at: datetime | None = None
     channel: ReminderChannel | None = None
     status: ReminderStatus | None = None

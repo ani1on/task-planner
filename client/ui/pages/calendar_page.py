@@ -4,7 +4,6 @@ from datetime import date, datetime, time
 from PySide6.QtCore import QDateTime, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDateTimeEdit,
     QFrame,
     QGridLayout,
@@ -26,6 +25,7 @@ from client.services.projects import ProjectService
 from client.services.reminders import ReminderService
 from client.services.tasks import TaskService
 from client.ui.components import PrimaryButton, SecondaryButton
+from client.ui.components.choice import Choice
 from client.ui.crud_actions import TaskActionsMixin
 from client.ui.dialogs import ConfirmDialog, EventDialog
 from client.ui.dialogs.reminders import ReminderManagerPanel
@@ -75,7 +75,7 @@ class _EventEditor(QFrame):
 
         self.title = QLineEdit(event.title)
         self.title.setPlaceholderText("Название события")
-        self.project = QComboBox()
+        self.project = Choice(search="Проект")
         self.project.addItem("Без проекта", None)
         for project in projects:
             self.project.addItem(project.name, project.id)
@@ -207,7 +207,7 @@ class CalendarPage(TaskActionsMixin, BasePage):
         self.month_label.setMinimumWidth(140)
         self.month_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.setMinimumWidth(190)
         self.project_combo.setToolTip("Фильтр по проекту")
         self.project_combo.addItem("Все проекты", None)
@@ -222,11 +222,13 @@ class CalendarPage(TaskActionsMixin, BasePage):
             lambda: self._create_event_for_day(self.today),
         )
 
-        self.add_action(previous)
-        self.add_action(today_button)
-        self.add_action(self.month_label)
-        self.add_action(next_button)
-        self.add_action(self.project_combo)
+        controls = QHBoxLayout()
+        controls.setContentsMargins(28, 0, 28, 8)
+        for widget in (previous, today_button, self.month_label, next_button):
+            controls.addWidget(widget)
+        controls.addStretch()
+        controls.addWidget(self.project_combo)
+        self.layout().insertLayout(1, controls)
         self.add_action(add_task)
         self.add_action(add_event)
 

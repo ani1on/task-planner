@@ -48,11 +48,16 @@ class ReminderRepository(BaseRepository[Reminder]):
     def list_pending(
         self,
         before: datetime | None = None,
+        user_id: int | None = None,
     ) -> list[Reminder]:
         statement = select(Reminder).where(
             Reminder.status == "pending",
         )
 
+        if user_id is not None:
+            statement = statement.where(Reminder.user_id == user_id)
+
+        statement = statement.with_for_update(skip_locked=True)
         if before is not None:
             statement = statement.where(Reminder.remind_at <= before)
 

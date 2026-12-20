@@ -1,6 +1,5 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -17,6 +16,8 @@ from client.core.constants import (
     PROJECT_STATUS_ACTIVE,
     PROJECT_STATUS_LABELS,
 )
+from client.ui.components.choice import Choice
+from client.ui.components.project_icon import IconPicker, IconTile
 
 from .avatar import Avatar
 from .badge import Badge
@@ -46,9 +47,7 @@ class ProjectCard(QFrame):
         header.setSpacing(8)
 
         color = PROJECT_COLORS.get(project.get("color"), PROJECT_COLORS["blue"])
-        dot = QFrame()
-        dot.setFixedSize(10, 10)
-        dot.setStyleSheet(f"background-color: {color}; border-radius: 5px;")
+        dot = IconTile(project.get("icon", "folder"), color)
         self.color_dot = dot
 
         name = QLabel(project.get("name", ""))
@@ -56,7 +55,9 @@ class ProjectCard(QFrame):
         self.name_label = name
 
         self.more_button = QToolButton()
-        self.more_button.setText("⋯")
+        self.more_button.setText("•••")
+        self.more_button.setAutoRaise(True)
+        self.more_button.setFixedSize(32, 28)
         self.more_button.setToolTip("Изменить проект и дополнительные действия")
         self.more_button.setProperty("icon", "true")
         self.more_button.clicked.connect(self.toggle_details)
@@ -64,7 +65,7 @@ class ProjectCard(QFrame):
         header.addWidget(dot)
         header.addWidget(name)
         header.addStretch()
-        header.addWidget(self.more_button)
+
 
         status = project.get("status", "active")
         self.status_badge = Badge(
@@ -72,6 +73,7 @@ class ProjectCard(QFrame):
             "success" if status == "active" else "neutral",
         )
         header.addWidget(self.status_badge)
+        header.addWidget(self.more_button)
 
         description = QLabel(project.get("description", ""))
         description.setProperty("role", "muted")
@@ -117,11 +119,11 @@ class ProjectCard(QFrame):
         self.description_input = QPlainTextEdit(project.get("description", ""))
         self.description_input.setPlaceholderText("Описание проекта")
         self.description_input.setFixedHeight(72)
-        self.color_combo = QComboBox()
+        self.color_combo = Choice(6,mode="color")
         for key, label in PROJECT_COLOR_LABELS.items():
             self.color_combo.addItem(label, key)
         self._select(self.color_combo, project.get("color", "blue"))
-        self.status_combo = QComboBox()
+        self.status_combo = Choice()
         for key, label in PROJECT_STATUS_LABELS.items():
             self.status_combo.addItem(label, key)
         self._select(self.status_combo, project.get("status", PROJECT_STATUS_ACTIVE))
@@ -131,19 +133,23 @@ class ProjectCard(QFrame):
         details_layout.addWidget(self.name_error)
         details_layout.addWidget(QLabel("Описание"))
         details_layout.addWidget(self.description_input)
-        fields = QHBoxLayout()
+        fields = QVBoxLayout()
+        self.icon_combo = IconPicker(project.get("icon", "folder"))
+        details_layout.addWidget(self.icon_combo)
         fields.addWidget(self.color_combo)
         fields.addWidget(self.status_combo)
         details_layout.addLayout(fields)
 
         actions = QHBoxLayout()
         save = QPushButton("Сохранить")
+        save.setProperty("variant", "primary")
         save.clicked.connect(self.save)
         members_button = QPushButton("Участники")
         members_button.clicked.connect(
             lambda: self.members_requested.emit(self._project_id())
         )
         delete = QPushButton("Удалить")
+        delete.setProperty("variant", "danger")
         delete.clicked.connect(
             lambda: self.delete_requested.emit(self._project_id())
         )
@@ -157,7 +163,7 @@ class ProjectCard(QFrame):
         self.members_panel = None
 
     @staticmethod
-    def _select(combo: QComboBox, value):
+    def _select(combo: Choice, value):
         index = combo.findData(value)
         if index >= 0:
             combo.setCurrentIndex(index)
@@ -182,6 +188,7 @@ class ProjectCard(QFrame):
                 "name": name,
                 "description": self.description_input.toPlainText().strip() or None,
                 "color": self.color_combo.currentData(),
+                "icon": self.icon_combo.currentData(),
                 "status": self.status_combo.currentData(),
             },
         )
@@ -205,9 +212,9 @@ class ProjectCard(QFrame):
         self._select(self.color_combo, project.get("color", "blue"))
         self._select(self.status_combo, project.get("status", "active"))
         color = PROJECT_COLORS.get(project.get("color"), PROJECT_COLORS["blue"])
-        self.color_dot.setStyleSheet(
-            f"background-color: {color}; border-radius: 5px;"
-        )
+        icon = self.project.get("icon", "folder")
+        self.color_dot.set_icon(icon, color)
+        self._select(self.icon_combo, icon)
         self.status_badge.setText(
             PROJECT_STATUS_LABELS.get(project.get("status"), project.get("status", ""))
         )

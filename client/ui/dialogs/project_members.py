@@ -1,7 +1,5 @@
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
-    QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
@@ -10,13 +8,14 @@ from PySide6.QtWidgets import (
 from client.api.models import Project
 from client.services.projects import ProjectService
 from client.ui.components import PrimaryButton, SecondaryButton, TextInput
+from client.ui.components.choice import Choice
 from client.ui.dialogs.confirm import ConfirmDialog
 from client.ui.error_handler import handle_api_error
 
 ROLES = (
-    ("Администратор", "admin"),
+    ("Админ", "admin"),
     ("Участник", "member"),
-    ("Наблюдатель", "viewer"),
+    ("Просмотр", "viewer"),
 )
 
 
@@ -40,7 +39,7 @@ class ProjectMembersPanel(QWidget):
         self.members_layout.setSpacing(8)
         root.addLayout(self.members_layout)
 
-        invite = QHBoxLayout()
+        invite = QVBoxLayout()
         self.email = TextInput("email@example.com")
         self.role = self._role_combo()
         button = PrimaryButton("Пригласить")
@@ -52,10 +51,11 @@ class ProjectMembersPanel(QWidget):
         self.reload()
 
     @staticmethod
-    def _role_combo(selected: str = "member") -> QComboBox:
-        combo = QComboBox()
+    def _role_combo(selected: str = "member") -> Choice:
+        combo = Choice()
         if selected == "owner":
             combo.addItem("Владелец", "owner")
+            return combo
         for label, value in ROLES:
             combo.addItem(label, value)
         index = combo.findData(selected)
@@ -82,7 +82,7 @@ class ProjectMembersPanel(QWidget):
         for member in members:
             row = QFrame()
             row.setProperty("component", "card")
-            layout = QHBoxLayout(row)
+            layout = QVBoxLayout(row)
             name = QLabel(member.nick_name or member.email or f"#{member.user_id}")
             role = self._role_combo(member.role)
             role.setEnabled(member.role != "owner")

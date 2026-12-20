@@ -1,9 +1,8 @@
 from datetime import datetime
 
-from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtCore import QDate, QDateTime, QLocale, Qt, QTime
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDateTimeEdit,
     QHBoxLayout,
     QPlainTextEdit,
@@ -23,6 +22,7 @@ from client.ui.components import (
     SecondaryButton,
     TextInput,
 )
+from client.ui.components.choice import Choice
 
 from .base import BaseDialog
 
@@ -64,13 +64,11 @@ class TaskDialog(BaseDialog):
         self.members_map = members_map or {}
         self.require_due_date = require_due_date
 
-        self.setWindowTitle(
-            "Новая задача" if task is None else "Редактирование задачи"
-        )
+        self.setWindowTitle("Новая задача" if task is None else "Редактирование задачи")
         self.setMinimumWidth(600)
 
         self.layout.setContentsMargins(24, 22, 24, 20)
-        self.layout.setSpacing(14)
+        self.layout.setSpacing(10)
 
         self._build_fields()
         self._fill(task, project_id, due_at)
@@ -85,21 +83,22 @@ class TaskDialog(BaseDialog):
             TextInput("Например: Подготовить отчёт"),
         )
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.currentIndexChanged.connect(self._on_project_changed)
         self.project_field = FormField("Проект", self.project_combo)
 
-        self.assignee_combo = QComboBox()
+        self.assignee_combo = Choice(search="Исполнитель")
         self.assignee_field = FormField("Исполнитель", self.assignee_combo)
 
-        self.status_combo = QComboBox()
+        self.status_combo = Choice()
         for status in TASK_STATUSES:
             self.status_combo.addItem(STATUS_LABELS[status], status)
 
-        self.priority_combo = QComboBox()
+        self.priority_combo = Choice()
         for priority in TASK_PRIORITIES:
             self.priority_combo.addItem(PRIORITY_LABELS[priority], priority)
 
+        self.priority_combo.setCurrentIndex(self.priority_combo.findData("medium"))
         self.status_field = FormField("Статус", self.status_combo)
         self.priority_field = FormField("Приоритет", self.priority_combo)
 
@@ -122,22 +121,33 @@ class TaskDialog(BaseDialog):
         self.start_check.toggled.connect(
             lambda *_: self._clear_date_validation_errors()
         )
-        self.due_check.toggled.connect(
-            lambda *_: self._clear_date_validation_errors()
-        )
+        self.due_check.toggled.connect(lambda *_: self._clear_date_validation_errors())
 
         self.description_edit = QPlainTextEdit()
         self.description_edit.setPlaceholderText(
             "Детали, критерии готовности, ссылки",
         )
-        self.description_edit.setFixedHeight(96)
+        self.description_edit.setFixedHeight(68)
 
         self.description_field = FormField("Описание", self.description_edit)
 
         self.layout.addWidget(self.title_field)
         self.layout.addLayout(self._row(self.project_field, self.assignee_field))
-        self.layout.addLayout(self._row(self.status_field, self.priority_field))
+        self.layout.addWidget(self.status_field)
+        self.layout.addWidget(self.priority_field)
         self.layout.addLayout(self._row(self.start_field, self.due_field))
+        dates = QHBoxLayout()
+        for caption, days in [("Сегодня", 0), ("Завтра", 1), ("Через неделю", 7)]:
+            shortcut = SecondaryButton(caption)
+            shortcut.setAutoDefault(False)
+            shortcut.clicked.connect(lambda _, offset=days: self.quick_due(offset))
+            dates.addWidget(shortcut)
+        if not self.require_due_date:
+            clear = SecondaryButton("Без срока")
+            clear.setAutoDefault(False)
+            clear.clicked.connect(lambda: self.due_check.setChecked(False))
+            dates.addWidget(clear)
+        self.layout.addLayout(dates)
         self.layout.addWidget(self.description_field)
 
         buttons = QHBoxLayout()
@@ -157,6 +167,12 @@ class TaskDialog(BaseDialog):
         self.layout.addLayout(buttons)
 
         self.title_field.field.setFocus()
+
+    def quick_due(self, days):
+        self.due_check.setChecked(True)
+        self.due_edit.setDateTime(
+            QDateTime(QDate.currentDate().addDays(days), QTime(23, 59))
+        )
 
     @staticmethod
     def _row(*fields: FormField) -> QHBoxLayout:
@@ -279,7 +295,7 @@ class TaskDialog(BaseDialog):
         self.assignee_combo.blockSignals(False)
 
     @staticmethod
-    def _select_data(combo: QComboBox, value):
+    def _select_data(combo: Choice, value):
         index = combo.findData(value)
 
         if index >= 0:
@@ -305,11 +321,7 @@ class TaskDialog(BaseDialog):
         start = self.start_edit.dateTime()
         due = self.due_edit.dateTime()
 
-        if (
-            self.start_check.isChecked()
-            and self.due_check.isChecked()
-            and due < start
-        ):
+        if self.start_check.isChecked() and self.due_check.isChecked() and due < start:
             self._set_date_invalid(self.due_edit)
             self.due_field.set_error("Дедлайн раньше даты начала")
             return
@@ -335,9 +347,7 @@ class TaskDialog(BaseDialog):
                 else None
             ),
             "due_at": (
-                to_iso(self.due_edit.dateTime())
-                if self.due_check.isChecked()
-                else None
+                to_iso(self.due_edit.dateTime()) if self.due_check.isChecked() else None
             ),
         }
 

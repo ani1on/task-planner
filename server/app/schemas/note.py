@@ -1,9 +1,13 @@
 from datetime import datetime
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 
-class NoteCreate(BaseModel):
+
+class NoteCreate(WriteModel):
+    nullable: ClassVar[set[str]] = {"project_id", "task_id"}
     title: str = Field(min_length=1, max_length=255)
     content: str = Field(min_length=1)
     project_id: int | None = None
@@ -11,7 +15,8 @@ class NoteCreate(BaseModel):
     is_pinned: bool = False
 
 
-class NoteUpdate(BaseModel):
+class NoteUpdate(WriteModel):
+    nullable: ClassVar[set[str]] = {"project_id", "task_id"}
     title: str | None = Field(default=None, min_length=1, max_length=255)
     content: str | None = Field(default=None, min_length=1)
     project_id: int | None = None

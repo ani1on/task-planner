@@ -12,9 +12,13 @@ class TaskRecurrenceRepository(BaseRepository[TaskRecurrence]):
     def get_for_task(
         self,
         task_id: int,
+        *,
+        for_update: bool = False,
     ) -> TaskRecurrence | None:
         statement = select(TaskRecurrence).where(
             TaskRecurrence.task_id == task_id,
         )
 
+        if for_update:
+            statement = statement.with_for_update()
         return self.db.scalar(statement)

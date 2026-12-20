@@ -1,6 +1,5 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -10,6 +9,8 @@ from PySide6.QtWidgets import (
     QToolButton,
     QVBoxLayout,
 )
+
+from client.ui.components.choice import Choice
 
 from .badge import Badge
 
@@ -87,7 +88,7 @@ class NoteCard(QFrame):
         self.content_input = QPlainTextEdit(note.get("content") or "")
         self.content_input.setPlaceholderText("Текст заметки")
         self.content_input.setFixedHeight(120)
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.addItem("Без проекта", None)
         for project_item in projects or []:
             self.project_combo.addItem(
@@ -96,7 +97,7 @@ class NoteCard(QFrame):
             )
         self._select(self.project_combo, note.get("project_id"))
 
-        self.task_combo = QComboBox()
+        self.task_combo = Choice(search="Задача")
         self._tasks = tasks or []
         self.project_combo.currentIndexChanged.connect(self._populate_tasks)
         self._populate_tasks()
@@ -138,7 +139,7 @@ class NoteCard(QFrame):
         return getattr(item, key, default)
 
     @staticmethod
-    def _select(combo: QComboBox, value):
+    def _select(combo: Choice, value):
         index = combo.findData(value)
         if index >= 0:
             combo.setCurrentIndex(index)

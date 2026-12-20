@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from ..core.errors import AppException
+from ..core.time import ensure_utc
 from ..models.event import Event
 from ..repositories.event import EventRepository
 from ..repositories.project import ProjectRepository
@@ -52,7 +53,7 @@ class EventService:
         user_id: int,
         data: EventCreate,
     ) -> Event:
-        if data.end_at < data.start_at:
+        if ensure_utc(data.end_at) < ensure_utc(data.start_at):
             raise AppException(
                 status_code=400,
                 detail="end_at must be after start_at",
@@ -92,7 +93,7 @@ class EventService:
         for field, value in changes.items():
             setattr(event, field, value)
 
-        if event.end_at < event.start_at:
+        if ensure_utc(event.end_at) < ensure_utc(event.start_at):
             raise AppException(
                 status_code=400,
                 detail="end_at must be after start_at",

@@ -1,6 +1,5 @@
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QHBoxLayout,
     QPlainTextEdit,
 )
@@ -11,6 +10,7 @@ from client.ui.components import (
     SecondaryButton,
     TextInput,
 )
+from client.ui.components.choice import Choice
 
 from .base import BaseDialog
 
@@ -44,7 +44,7 @@ class NoteDialog(BaseDialog):
         self.content_edit.setMinimumHeight(220)
         self.content_field = FormField("Содержание", self.content_edit)
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.addItem("Без проекта", None)
         for project in self.projects:
             self.project_combo.addItem(
@@ -53,7 +53,7 @@ class NoteDialog(BaseDialog):
             )
         self.project_field = FormField("Проект", self.project_combo)
 
-        self.task_combo = QComboBox()
+        self.task_combo = Choice(search="Задача")
         self.task_field = FormField("Задача", self.task_combo)
 
         self.pinned_check = QCheckBox("Закрепить заметку")

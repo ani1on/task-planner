@@ -56,6 +56,10 @@ class AppWindow(QMainWindow):
 
     def show_login_page(self):
         self.stack.setCurrentWidget(self.login_page)
+        if self.main_window is not None:
+            self.stack.removeWidget(self.main_window)
+            self.main_window.deleteLater()
+            self.main_window = None
 
     def show_register_page(self):
         self.stack.setCurrentWidget(self.register_page)
@@ -100,3 +104,4 @@ class AppWindow(QMainWindow):
         if theme:
             self.theme_manager.set_theme(theme)
             self.main_window.sidebar.set_theme(theme)
+            self.main_window.pages["settings"].set_theme(theme)

@@ -2,10 +2,8 @@ from datetime import datetime, timedelta
 
 from PySide6.QtCore import QDateTime, QLocale, Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDateTimeEdit,
     QFrame,
-    QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
@@ -14,6 +12,7 @@ from PySide6.QtWidgets import (
 from client.api.models import Reminder
 from client.services.reminders import ReminderService
 from client.ui.components import PrimaryButton, SecondaryButton
+from client.ui.components.choice import Choice
 from client.ui.error_handler import handle_api_error
 
 CHANNELS = (
@@ -58,10 +57,8 @@ class ReminderManagerPanel(QWidget):
         self.items_layout.setSpacing(8)
         self.root_layout.addLayout(self.items_layout)
 
-        form = QHBoxLayout()
-        self.new_date = _datetime_edit(
-            datetime.now().astimezone() + timedelta(hours=1)
-        )
+        form = QVBoxLayout()
+        self.new_date = _datetime_edit(datetime.now().astimezone() + timedelta(hours=1))
         self.new_channel = self._channel_combo()
         add = PrimaryButton("Добавить")
         add.clicked.connect(self.add)
@@ -72,8 +69,8 @@ class ReminderManagerPanel(QWidget):
         self.reload()
 
     @staticmethod
-    def _channel_combo(selected: str = "desktop") -> QComboBox:
-        combo = QComboBox()
+    def _channel_combo(selected: str = "desktop") -> Choice:
+        combo = Choice()
         for label, value in CHANNELS:
             combo.addItem(label, value)
         index = combo.findData(selected)
@@ -107,22 +104,26 @@ class ReminderManagerPanel(QWidget):
     def _row(self, reminder: Reminder) -> QFrame:
         frame = QFrame()
         frame.setProperty("component", "card")
-        row = QHBoxLayout(frame)
+        row = QVBoxLayout(frame)
 
         date = _datetime_edit(reminder.remind_at)
         channel = self._channel_combo(reminder.channel)
-        status = QComboBox()
-        status.addItems(STATUSES)
-        status.setCurrentText(reminder.status)
+        status = Choice()
+        for label, key in zip(
+            ("Ожидает", "Отправлено", "Отменено"), STATUSES, strict=True
+        ):
+            status.addItem(label, key)
+        status.setCurrentIndex(status.findData(reminder.status))
 
         save = SecondaryButton("Сохранить")
         save.clicked.connect(
-            lambda _=False, item=reminder, date_editor=date, channel_combo=channel,
-            status_combo=status: self.update(
-                item.id,
-                date_editor,
-                channel_combo,
-                status_combo,
+            lambda _=False, item=reminder, date_editor=date, channel_combo=channel, status_combo=status: (
+                self.update(
+                    item.id,
+                    date_editor,
+                    channel_combo,
+                    status_combo,
+                )
             )
         )
         delete = SecondaryButton("Удалить")
@@ -155,15 +156,15 @@ class ReminderManagerPanel(QWidget):
         self,
         reminder_id: int,
         date: QDateTimeEdit,
-        channel: QComboBox,
-        status: QComboBox,
+        channel: Choice,
+        status: Choice,
     ):
         try:
             self.service.update(
                 reminder_id,
                 remind_at=date.dateTime().toPython(),
                 channel=channel.currentData(),
-                status=status.currentText(),
+                status=status.currentData(),
             )
         except Exception as error:
             handle_api_error(error, self)

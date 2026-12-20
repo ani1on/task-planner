@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 from PySide6.QtCore import QDateTime, QLocale, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDateTimeEdit,
     QHBoxLayout,
     QPlainTextEdit,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 from client.api.models import Event, Project
 from client.services.reminders import ReminderService
 from client.ui.components import FormField, PrimaryButton, SecondaryButton, TextInput
+from client.ui.components.choice import Choice
 
 from .base import BaseDialog
 
@@ -49,7 +49,7 @@ class EventDialog(BaseDialog):
 
         self.title_input = TextInput("Название события")
         self.title_field = FormField("Название", self.title_input)
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.addItem("Без проекта", None)
         for project in projects:
             self.project_combo.addItem(project.name, project.id)

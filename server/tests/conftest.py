@@ -12,7 +12,14 @@ _TEST_DB_TEMP = tempfile.TemporaryDirectory(prefix="task_planner_tests_")
 _TEST_DB_DIR = Path(_TEST_DB_TEMP.name)
 _TEST_DB_PATH = _TEST_DB_DIR / "test.db"
 
-os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_PATH.as_posix()}"
+_PG_TEST = os.getenv("PLANNER_TEST_DATABASE_URL")
+if _PG_TEST:
+    from sqlalchemy.engine import make_url
+
+    url = make_url(_PG_TEST)
+    if url.database != "planner_test" or url.host not in ("127.0.0.1", "localhost"):
+        raise RuntimeError("Only a dedicated local planner_test database is allowed")
+os.environ["DATABASE_URL"] = _PG_TEST or f"sqlite:///{_TEST_DB_PATH.as_posix()}"
 os.environ["APP_DEBUG"] = "false"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["REMINDERS_WORKER_ENABLED"] = "false"
@@ -25,12 +32,23 @@ from server.main import app
 
 @pytest.fixture(scope="session", autouse=True)
 def _database() -> None:
-    Base.metadata.create_all(bind=engine)
+    if _PG_TEST:
+        from alembic.config import Config
+        from sqlalchemy import inspect
+
+        from alembic import command
+
+        if inspect(engine).get_table_names():
+            raise RuntimeError("PostgreSQL test database must be empty")
+        command.upgrade(Config("alembic.ini"), "head")
+    else:
+        Base.metadata.create_all(bind=engine)
 
     yield
 
     try:
-        Base.metadata.drop_all(bind=engine)
+        if not _PG_TEST:
+            Base.metadata.drop_all(bind=engine)
     finally:
         engine.dispose()
         _TEST_DB_TEMP.cleanup()

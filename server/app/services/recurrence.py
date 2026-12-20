@@ -7,6 +7,7 @@ from ..core.errors import AppException
 from ..core.time import ensure_utc
 from ..models.task import Task
 from ..models.task_recurrence import TaskRecurrence
+from ..realtime import events, project_room, publish
 from ..repositories.task import TaskRepository
 from ..repositories.task_recurrence import TaskRecurrenceRepository
 from ..schemas.recurrence import RecurrenceCreate, RecurrenceUpdate
@@ -116,15 +117,12 @@ class RecurrenceService:
 
             if days:
                 anchor = ensure_utc(recurrence.start_at)
-                anchor_week = (
-                    anchor.date() - timedelta(days=anchor.isoweekday() - 1)
-                )
+                anchor_week = anchor.date() - timedelta(days=anchor.isoweekday() - 1)
 
                 for day_offset in range(1, 7 * interval + 8):
                     candidate = after + timedelta(days=day_offset)
-                    candidate_week = (
-                        candidate.date()
-                        - timedelta(days=candidate.isoweekday() - 1)
+                    candidate_week = candidate.date() - timedelta(
+                        days=candidate.isoweekday() - 1
                     )
                     week_offset = (candidate_week - anchor_week).days // 7
 
@@ -151,7 +149,7 @@ class RecurrenceService:
         self,
         task: Task,
     ) -> Task | None:
-        recurrence = self.get(task)
+        recurrence = self.recurrences.get_for_task(task.id, for_update=True)
 
         if recurrence is None or not recurrence.is_active:
             return None
@@ -161,10 +159,7 @@ class RecurrenceService:
 
         next_start = ensure_utc(recurrence.next_run_at)
 
-        if (
-            recurrence.end_at is not None
-            and next_start > ensure_utc(recurrence.end_at)
-        ):
+        if recurrence.end_at is not None and next_start > ensure_utc(recurrence.end_at):
             recurrence.is_active = False
             self.db.flush()
 
@@ -179,13 +174,14 @@ class RecurrenceService:
         next_task = Task(
             project_id=task.project_id,
             created_by_id=task.created_by_id,
+            parent_task_id=task.parent_task_id,
             assignee_id=task.assignee_id,
             title=task.title,
             description=task.description,
             status="todo",
             priority=task.priority,
             position=task.position,
-            start_at=recurrence.start_at,
+            start_at=next_start,
             due_at=next_start + offset if offset is not None else None,
         )
 
@@ -199,7 +195,9 @@ class RecurrenceService:
                 frequency=recurrence.frequency,
                 interval=recurrence.interval,
                 days_of_week=recurrence.days_of_week,
-                day_of_month=recurrence.day_of_month,
+                day_of_month=(recurrence.day_of_month or recurrence.start_at.day)
+                if recurrence.frequency == "monthly"
+                else recurrence.day_of_month,
                 start_at=next_start,
                 end_at=recurrence.end_at,
                 next_run_at=next_run_at,
@@ -208,5 +206,10 @@ class RecurrenceService:
         )
 
         self.recurrences.delete(recurrence)
-
+        publish(
+            self.db,
+            project_room(task.project_id),
+            events.TASK_CREATED,
+            {"id": next_task.id, "project_id": task.project_id},
+        )
         return next_task

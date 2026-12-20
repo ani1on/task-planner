@@ -1,6 +1,9 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QBuffer, QIODevice, QSettings, Qt, Signal
+from PySide6.QtGui import QImageReader
 from PySide6.QtWidgets import (
     QCheckBox,
+    QFileDialog,
+    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -10,20 +13,26 @@ from PySide6.QtWidgets import (
 from client.core.worker import run_async
 from client.services.auth import AuthService
 from client.services.health import HealthService
+from client.themes.manager import ACCENTS
 from client.ui.components import (
     Avatar,
     DangerButton,
     SecondaryButton,
     SectionTitle,
 )
+from client.ui.components.choice import Choice
+from client.ui.components.sidebar import NAV_ITEMS
 from client.ui.dialogs import ErrorDialog, PasswordDialog, ProfileDialog
 from client.ui.error_handler import handle_api_error
+from client.ui.icons import make_icon
 
 from .base_page import BasePage
 
 
 class SettingsPage(BasePage):
-    theme_toggled = Signal()
+    theme_selected = Signal(str)
+    accent_selected = Signal(str)
+    profile_changed = Signal()
     logout_requested = Signal()
 
     def __init__(
@@ -39,6 +48,9 @@ class SettingsPage(BasePage):
             HealthService(auth_service.api) if auth_service is not None else None
         )
 
+        self.local = QSettings("TaskPlanner", "Preferences")
+        server = getattr(getattr(auth_service, "api", None), "base_url", "")
+        self.local.beginGroup(f"{server.encode().hex()}/{(user or {}).get('id', 0)}")
         self._build_profile(user)
         self._build_appearance()
         self._build_notifications()
@@ -86,6 +98,12 @@ class SettingsPage(BasePage):
         change_profile = SecondaryButton("Изменить")
         change_profile.clicked.connect(self.edit_profile)
 
+        self.photo_button = SecondaryButton("Выбрать фото")
+        self.photo_button.clicked.connect(self._choose_photo)
+        self.remove_button = SecondaryButton("Убрать")
+        self.remove_button.clicked.connect(self._remove_photo)
+        row.addWidget(self.photo_button)
+        row.addWidget(self.remove_button)
         row.addWidget(change_profile)
 
         layout.addLayout(row)
@@ -99,6 +117,8 @@ class SettingsPage(BasePage):
         email = user.get("email") or "Нет данных"
 
         self.profile_avatar.set_name(name)
+        self.profile_avatar.set_photo(self.local.value("photo"))
+        self.remove_button.setVisible(self.local.contains("photo"))
         self.profile_name.setText(name)
         self.profile_email.setText(email)
 
@@ -118,33 +138,83 @@ class SettingsPage(BasePage):
             return
 
         self.set_user(user)
+        self.profile_changed.emit()
+
+    def _choose_photo(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Выберите фото", "", "Изображения (*.jpg *.jpeg *.png *.webp)"
+        )
+        if not path:
+            return
+        reader = QImageReader(path)
+        reader.setAutoTransform(True)
+        size = reader.size()
+        if not size.isValid() or size.width() * size.height() > 25_000_000:
+            ErrorDialog("Выберите изображение до 25 мегапикселей.", self).exec()
+            return
+        image = reader.read()
+        if image.isNull():
+            ErrorDialog("Не удалось открыть изображение.", self).exec()
+            return
+        side = min(image.width(), image.height())
+        image = image.copy(
+            (image.width() - side) // 2, (image.height() - side) // 2, side, side
+        )
+        buffer = QBuffer()
+        buffer.open(QIODevice.WriteOnly)
+        image.scaled(160, 160, Qt.KeepAspectRatio, Qt.SmoothTransformation).save(
+            buffer, "PNG"
+        )
+        self.local.setValue("photo", buffer.data())
+        self.profile_changed.emit()
+
+    def _remove_photo(self):
+        self.local.remove("photo")
+        self.profile_changed.emit()
 
     def _build_appearance(self):
-        layout = self._section("Внешний вид")
+        layout = self._section("Рабочее пространство")
+        form = QFormLayout()
+        form.setHorizontalSpacing(32)
+        form.setVerticalSpacing(10)
+        self.theme_combo = Choice()
+        self.theme_combo.addItem(make_icon("sun"), "Светлая", "light")
+        self.theme_combo.addItem(make_icon("moon"), "Тёмная", "dark")
+        self.theme_combo.activated.connect(
+            lambda _: self.theme_selected.emit(self.theme_combo.currentData())
+        )
+        form.addRow("Тема", self.theme_combo)
+        self.accent_combo = Choice()
+        for key, (title, color, *_) in ACCENTS.items():
+            self.accent_combo.addItem(make_icon("grid", color), title, key)
+        self.accent_combo.setCurrentIndex(
+            max(0, self.accent_combo.findData(self.local.value("accent", "iris")))
+        )
+        self.accent_combo.activated.connect(self._select_accent)
+        form.addRow("Акцентный цвет", self.accent_combo)
+        self.start_combo = Choice()
+        for key, title, icon in NAV_ITEMS:
+            if key != "settings":
+                self.start_combo.addItem(make_icon(icon), title, key)
+        self.start_combo.setCurrentIndex(
+            max(0, self.start_combo.findData(self.local.value("start", "dashboard")))
+        )
+        self.start_combo.activated.connect(
+            lambda _: self.local.setValue("start", self.start_combo.currentData())
+        )
+        form.addRow("При запуске открывать", self.start_combo)
+        layout.addLayout(form)
+        hint = QLabel("Фото, цвет и стартовая страница сохраняются на этом устройстве.")
+        hint.setProperty("role", "muted")
+        layout.addWidget(hint)
 
-        row = QHBoxLayout()
-        row.setSpacing(14)
+    def _select_accent(self, _):
+        key = self.accent_combo.currentData()
+        self.local.setValue("accent", key)
+        self.accent_selected.emit(key)
 
-        text_layout = QVBoxLayout()
-        text_layout.setSpacing(2)
-
-        title = QLabel("Тема оформления")
-        title.setProperty("role", "card-title")
-
-        description = QLabel("Светлая или тёмная тема интерфейса")
-        description.setProperty("role", "muted")
-
-        text_layout.addWidget(title)
-        text_layout.addWidget(description)
-
-        button = SecondaryButton("Переключить тему")
-        button.clicked.connect(self.theme_toggled.emit)
-
-        row.addLayout(text_layout)
-        row.addStretch()
-        row.addWidget(button)
-
-        layout.addLayout(row)
+    def set_theme(self, theme):
+        self.theme_combo.setCurrentIndex(self.theme_combo.findData(theme))
 
     def _build_notifications(self):
         layout = self._section("Уведомления")
@@ -162,6 +232,9 @@ class SettingsPage(BasePage):
         try:
             self.auth_service.update_settings(notification_enabled=enabled)
         except Exception as error:
+            self.notifications_checkbox.blockSignals(True)
+            self.notifications_checkbox.setChecked(not enabled)
+            self.notifications_checkbox.blockSignals(False)
             handle_api_error(error, self)
 
     def refresh_settings(self):
@@ -170,7 +243,8 @@ class SettingsPage(BasePage):
 
         try:
             settings = self.auth_service.get_settings()
-        except Exception:
+        except Exception as error:
+            handle_api_error(error, self)
             return
 
         self.notifications_checkbox.blockSignals(True)
@@ -186,6 +260,7 @@ class SettingsPage(BasePage):
         row.setSpacing(8)
 
         change_password = SecondaryButton("Сменить пароль")
+        change_password.setToolTip("После смены пароля потребуется войти заново")
         change_password.clicked.connect(self.change_password)
 
         logout = DangerButton("Выйти")
@@ -224,7 +299,7 @@ class SettingsPage(BasePage):
             handle_api_error(error, self)
             return
 
-        ErrorDialog("Пароль успешно изменён.", self).exec()
+        self.logout_requested.emit()
 
     def _build_connection_status(self):
         layout = self._section("Состояние сервера")

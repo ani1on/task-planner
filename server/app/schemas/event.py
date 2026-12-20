@@ -1,9 +1,13 @@
 from datetime import datetime
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 
-class EventCreate(BaseModel):
+
+class EventCreate(WriteModel):
+    nullable: ClassVar[set[str]] = {"description", "project_id", "task_id", "location"}
     title: str = Field(min_length=1, max_length=255)
     start_at: datetime
     end_at: datetime
@@ -14,7 +18,8 @@ class EventCreate(BaseModel):
     location: str | None = Field(default=None, max_length=500)
 
 
-class EventUpdate(BaseModel):
+class EventUpdate(WriteModel):
+    nullable: ClassVar[set[str]] = {"description", "project_id", "task_id", "location"}
     title: str | None = Field(default=None, min_length=1, max_length=255)
     start_at: datetime | None = None
     end_at: datetime | None = None

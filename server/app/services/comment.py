@@ -95,6 +95,7 @@ class CommentService:
             )
 
         publish(
+            self.db,
             project_room(task.project_id),
             events.COMMENT_CREATED,
             {

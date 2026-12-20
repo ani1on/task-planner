@@ -304,6 +304,7 @@ def set_task_recurrence(
     service = TaskService(db)
 
     task = service.get(task_id, current_user.id)
+    service.access.require_role(task.project_id, current_user.id, "member")
     recurrence = service.recurrences.set(task, data)
 
     db.commit()
@@ -324,6 +325,7 @@ def update_task_recurrence(
     service = TaskService(db)
 
     task = service.get(task_id, current_user.id)
+    service.access.require_role(task.project_id, current_user.id, "member")
     recurrence = service.recurrences.update(task, data)
 
     db.commit()
@@ -343,6 +345,7 @@ def delete_task_recurrence(
     service = TaskService(db)
 
     task = service.get(task_id, current_user.id)
+    service.access.require_role(task.project_id, current_user.id, "member")
     service.recurrences.delete(task)
 
     db.commit()
@@ -363,6 +366,7 @@ def create_next_occurrence(
     service = TaskService(db)
 
     task = service.get(task_id, current_user.id)
+    service.access.require_role(task.project_id, current_user.id, "member")
     next_task = RecurrenceService(db).create_next_instance(task)
 
     if next_task is None:

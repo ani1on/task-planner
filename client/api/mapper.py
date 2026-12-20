@@ -214,6 +214,7 @@ def task_from_dict(data: dict[str, Any]) -> Task:
 
 def project_from_dict(data: dict[str, Any]) -> Project:
     return Project(
+        icon=_get(data, "icon", "folder"),
         id=_get(data, "id", 0),
         name=_get(data, "name", ""),
         description=_get(data, "description"),
@@ -428,6 +429,7 @@ def project_view(
         "name": project.name,
         "description": project.description or "",
         "color": project.color,
+        "icon": project.icon,
         "status": project.status,
         "done": project.tasks_done,
         "total": project.tasks_total,

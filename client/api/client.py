@@ -27,13 +27,15 @@ class ApiClient:
 
         # Запросы выполняются и из GUI-потока, и из QThreadPool,
         # а requests.Session не гарантирует потокобезопасность.
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self.refresh_access = None
 
     def set_token(self, token: str | None):
-        if token:
-            self.session.headers.update({"Authorization": f"Bearer {token}"})
-        else:
-            self.session.headers.pop("Authorization", None)
+        with self._lock:
+            if token:
+                self.session.headers.update({"Authorization": f"Bearer {token}"})
+            else:
+                self.session.headers.pop("Authorization", None)
 
     def get(self, path: str, **kwargs):
         return self._request("GET", path, **kwargs)
@@ -66,6 +68,16 @@ class ApiClient:
                     timeout=self.timeout,
                     **kwargs,
                 )
+                if (
+                    response.status_code == 401
+                    and self.refresh_access
+                    and "Authorization" in self.session.headers
+                    and (not path.startswith("/auth/") or path == "/auth/me")
+                ):
+                    self.refresh_access()
+                    response = self.session.request(
+                        method, url, timeout=self.timeout, **kwargs
+                    )
         except requests.RequestException as exc:
             raise NetworkError("Не удалось подключиться к серверу") from exc
 

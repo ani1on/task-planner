@@ -1,5 +1,4 @@
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QPlainTextEdit,
 )
@@ -15,6 +14,8 @@ from client.ui.components import (
     SecondaryButton,
     TextInput,
 )
+from client.ui.components.choice import Choice
+from client.ui.components.project_icon import IconPicker
 
 from .base import BaseDialog
 
@@ -44,7 +45,7 @@ class ProjectDialog(BaseDialog):
             TextInput("Например: Дипломный проект"),
         )
 
-        self.color_combo = QComboBox()
+        self.color_combo = Choice(6,mode="color")
         for color, label in PROJECT_COLOR_LABELS.items():
             self.color_combo.addItem(label, color)
 
@@ -57,13 +58,15 @@ class ProjectDialog(BaseDialog):
         self.description_field = FormField("Описание", self.description_edit)
 
         self.layout.addWidget(self.name_field)
+        self.icon_combo = IconPicker(self.project.icon if self.project else "folder")
+        self.layout.addWidget(FormField("Иконка", self.icon_combo))
         self.layout.addWidget(self.color_field)
         self.layout.addWidget(self.description_field)
 
         self.status_combo = None
 
         if project is not None:
-            self.status_combo = QComboBox()
+            self.status_combo = Choice()
             for status, label in PROJECT_STATUS_LABELS.items():
                 self.status_combo.addItem(label, status)
 
@@ -117,6 +120,7 @@ class ProjectDialog(BaseDialog):
             "name": self.name_field.value().strip(),
             "description": self.description_edit.toPlainText().strip() or None,
             "color": self.color_combo.currentData(),
+            "icon": self.icon_combo.currentData(),
         }
 
         if self.status_combo is not None:

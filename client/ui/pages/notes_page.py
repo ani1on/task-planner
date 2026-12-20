@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QComboBox, QGridLayout
+from PySide6.QtWidgets import QGridLayout
 
 from client.api.client import ApiClient
 from client.api.mapper import note_view
@@ -7,6 +7,7 @@ from client.services.notes import NoteService
 from client.services.projects import ProjectService
 from client.services.tasks import TaskService
 from client.ui.components import EmptyState, NoteCard, PrimaryButton
+from client.ui.components.choice import Choice
 from client.ui.dialogs import ConfirmDialog, NoteDialog
 from client.ui.error_handler import error_message
 
@@ -31,7 +32,7 @@ class NotesPage(BasePage):
         self._link_projects = []
         self._link_tasks = []
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.setMinimumWidth(220)
         self.project_combo.setToolTip("Фильтр по проекту")
         self.project_combo.addItem("Все проекты", None)

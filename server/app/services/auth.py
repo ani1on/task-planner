@@ -15,6 +15,7 @@ from ..core.security import (
     hash_password_reset_token,
     verify_password,
 )
+from ..core.time import ensure_utc
 from ..models.password_reset_token import PasswordResetToken
 from ..models.refresh_session import RefreshSession
 from ..models.user import User
@@ -164,7 +165,7 @@ class AuthService:
                 "session_revoked",
             )
 
-        if session.expires_at <= now:
+        if ensure_utc(session.expires_at) <= now:
             raise AppException(
                 401,
                 "Refresh session has expired",
@@ -337,7 +338,7 @@ class AuthService:
                 "reset_token_used",
             )
 
-        if reset_token.expires_at <= now:
+        if ensure_utc(reset_token.expires_at) <= now:
             raise AppException(
                 400,
                 "Reset token has expired",

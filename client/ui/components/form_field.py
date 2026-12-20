@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 class FormField(QWidget):
     """Поле формы: подпись, ввод, подсказка и текст ошибки.
 
-    Поле поддерживает не только QLineEdit, но и QComboBox, QPlainTextEdit
+    Поле поддерживает не только QLineEdit, но и Choice, QPlainTextEdit
     и QDateTimeEdit: подписка на изменения подбирается по доступному сигналу.
     """
 

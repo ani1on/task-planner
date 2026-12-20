@@ -1,5 +1,4 @@
-﻿from PySide6.QtWidgets import (
-    QComboBox,
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -18,6 +17,7 @@ from client.ui.components import (
     EmptyState,
     KanbanCard,
 )
+from client.ui.components.choice import Choice
 from client.ui.error_handler import error_message, handle_api_error
 
 from .base_page import BasePage
@@ -30,7 +30,7 @@ class KanbanPage(BasePage):
         user_id: int | None = None,
         parent=None,
     ):
-        super().__init__("Канбан", "Задачи по статусам")
+        super().__init__("Доска", "Выберите этап внизу карточки, чтобы переместить задачу")
 
         self.api = api
         self.user_id = user_id
@@ -44,7 +44,7 @@ class KanbanPage(BasePage):
         self.visible_tasks: list[dict] = []
         self._task_cards: dict[int, KanbanCard] = {}
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.setMinimumWidth(220)
         self.project_combo.currentIndexChanged.connect(self._on_project_changed)
         self.add_action(self.project_combo)

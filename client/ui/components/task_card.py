@@ -1,7 +1,6 @@
 from PySide6.QtCore import QDateTime, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDateTimeEdit,
     QFrame,
     QHBoxLayout,
@@ -23,6 +22,7 @@ from client.core.constants import (
     TASK_PRIORITIES,
     TASK_STATUSES,
 )
+from client.ui.components.choice import Choice
 
 from .badge import Badge
 
@@ -60,8 +60,8 @@ class _TaskEditor(QFrame):
         self.description.setPlaceholderText("Описание")
         self.description.setFixedHeight(64)
 
-        selectors = QHBoxLayout()
-        self.status = QComboBox()
+        selectors = QVBoxLayout()
+        self.status = Choice()
         for value in TASK_STATUSES:
             self.status.addItem(STATUS_LABELS[value], value)
         self.status.setCurrentIndex(
@@ -71,18 +71,20 @@ class _TaskEditor(QFrame):
             done_index = self.status.findData(STATUS_DONE)
             if done_index >= 0:
                 self.status.model().item(done_index).setEnabled(False)
-        self.priority = QComboBox()
+        self.priority = Choice()
         for value in TASK_PRIORITIES:
             self.priority.addItem(PRIORITY_LABELS[value], value)
         self.priority.setCurrentIndex(
             max(self.priority.findData(task.get("priority", "medium")), 0)
         )
+        selectors.addWidget(QLabel("Статус"))
         selectors.addWidget(self.status)
+        selectors.addWidget(QLabel("Приоритет"))
         selectors.addWidget(self.priority)
 
         due_row = QHBoxLayout()
         self.no_due = QCheckBox("Без дедлайна")
-        self.due_at = QDateTimeEdit()
+        self.due_at = QDateTimeEdit(QDateTime.currentDateTime().addSecs(3600))
         self.due_at.setCalendarPopup(True)
         self.due_at.setDisplayFormat("dd.MM.yyyy HH:mm")
         due = parse_datetime(task.get("due_at"))
@@ -96,8 +98,10 @@ class _TaskEditor(QFrame):
 
         actions = QHBoxLayout()
         save = QPushButton("Сохранить")
+        save.setProperty("variant","primary")
         save.clicked.connect(self.save)
         delete = QPushButton("Удалить задачу")
+        delete.setProperty("variant","danger")
         delete.clicked.connect(lambda: self.delete_requested.emit())
         actions.addStretch()
         actions.addWidget(delete)
@@ -189,14 +193,15 @@ class TaskCard(QFrame):
         self.title_label = QLabel(task.get("title", ""))
         self.title_label.setProperty("role", "task-title")
         self.title_label.setWordWrap(True)
+        self.title_label.setMinimumHeight(22)
 
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
-        title_row.addWidget(self.title_label)
+        title_row.addWidget(self.title_label,1)
         self.tag_badges = self._tag_badges(task)
         for badge in self.tag_badges:
             title_row.addWidget(badge)
-        title_row.addStretch()
+
         self.title_row = title_row
 
         meta_layout = QHBoxLayout()
@@ -260,7 +265,10 @@ class TaskCard(QFrame):
             ("tags", "Теги"),
         ):
             button = QToolButton()
-            button.setText(f"{label} ▾")
+            button.setProperty("panel","true")
+            button.setText(label)
+            button.setCheckable(True)
+            button.setCursor(Qt.PointingHandCursor)
             button.setToolTip(f"Показать раздел «{label.lower()}»")
             button.clicked.connect(
                 lambda _checked=False, panel=key: self.toggle_panel(panel)
@@ -327,9 +335,10 @@ class TaskCard(QFrame):
     @staticmethod
     def _more_button() -> QToolButton:
         button = QToolButton()
-        button.setText("⋯")
+        button.setText("Изменить")
+        button.setCursor(Qt.PointingHandCursor)
         button.setToolTip("Изменить задачу")
-        button.setProperty("icon", "true")
+        button.setProperty("panel", "true")
         return button
 
     @staticmethod
@@ -350,6 +359,8 @@ class TaskCard(QFrame):
         return priority_label, due_label
 
     def update_task(self, fields: dict):
+        self.editor.hide()
+        self.more_button.setText("Изменить")
         self.task.update(fields)
         self.task["due"] = format_due(fields.get("due_at"))
         self.task["done"] = fields.get("status") == "done"
@@ -383,6 +394,7 @@ class TaskCard(QFrame):
         if not self._editing_enabled:
             return
         self.editor.setVisible(self.editor.isHidden())
+        self.more_button.setText("Изменить" if self.editor.isHidden() else "Свернуть")
 
     def show_edit_error(self, message: str):
         self.editor.show_validation_error(message)
@@ -478,8 +490,8 @@ class KanbanCard(QFrame):
             due_label.setProperty("role", "muted")
             footer.addWidget(due_label)
 
-        footer.addWidget(QLabel("Статус"))
-        self.status_combo = QComboBox()
+        stages = QHBoxLayout()
+        self.status_combo = Choice(2,mode="stage")
         for value in TASK_STATUSES:
             self.status_combo.addItem(STATUS_LABELS[value], value)
         self.status_combo.setCurrentIndex(
@@ -487,10 +499,11 @@ class KanbanCard(QFrame):
         )
         self._set_done_status_enabled(not task.get("has_subtasks"))
         self.status_combo.currentIndexChanged.connect(self._on_status_changed)
-        footer.addWidget(self.status_combo)
+        stages.addWidget(self.status_combo)
 
         layout.addLayout(header)
         layout.addLayout(footer)
+        layout.addLayout(stages)
 
     def _set_done_status_enabled(self, enabled: bool):
         done_index = self.status_combo.findData(STATUS_DONE)

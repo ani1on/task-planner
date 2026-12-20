@@ -105,6 +105,7 @@ class MemberService:
         )
 
         publish(
+            self.db,
             project_room(project_id),
             events.MEMBER_ADDED,
             {
@@ -115,6 +116,7 @@ class MemberService:
         )
 
         publish(
+            self.db,
             user_room(user.id),
             events.MEMBER_ADDED,
             {
@@ -168,6 +170,7 @@ class MemberService:
         )
 
         publish(
+            self.db,
             project_room(project_id),
             events.MEMBER_UPDATED,
             {
@@ -232,6 +235,7 @@ class MemberService:
         )
 
         publish(
+            self.db,
             project_room(project_id),
             events.MEMBER_REMOVED,
             {
@@ -241,6 +245,7 @@ class MemberService:
         )
 
         publish(
+            self.db,
             user_room(target_user_id),
             events.MEMBER_REMOVED,
             {

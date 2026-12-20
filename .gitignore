@@ -219,3 +219,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.env.production
+*.dump
+
+/task-planner-server.zip

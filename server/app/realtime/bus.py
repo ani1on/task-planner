@@ -2,6 +2,10 @@ import asyncio
 import logging
 from typing import Any
 
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import event as db_event
+from sqlalchemy.orm import Session
+
 from .manager import manager
 
 logger = logging.getLogger(__name__)
@@ -29,7 +33,23 @@ def user_room(user_id: int) -> str:
     return f"user:{user_id}"
 
 
-def publish(
+def publish(db: Session, room: str, event: str, payload: dict[str, Any]) -> None:
+    db.info.setdefault("realtime", []).append((room, event, jsonable_encoder(payload)))
+
+
+@db_event.listens_for(Session, "after_rollback")
+def _discard(db: Session) -> None:
+    db.info.pop("realtime", None)
+
+
+@db_event.listens_for(Session, "after_commit")
+def _deliver(db: Session) -> None:
+    if not db.in_nested_transaction():
+        for message in db.info.pop("realtime", []):
+            _send(*message)
+
+
+def _send(
     room: str,
     event: str,
     payload: dict[str, Any],

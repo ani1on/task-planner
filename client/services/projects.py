@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Any
 
 from client.api.client import ApiClient
@@ -118,6 +120,7 @@ class ProjectService:
         name: str,
         description: str | None = None,
         color: str = "blue",
+        icon: str = "folder",
     ) -> Project:
         response = self.api.post(
             "/projects",
@@ -125,6 +128,7 @@ class ProjectService:
                 "name": name,
                 "description": description,
                 "color": color,
+                **({"icon": icon} if icon != "folder" else {}),
             },
         )
 

@@ -17,6 +17,7 @@ class DashboardStats(BaseModel):
 class DashboardProject(BaseModel):
     id: int
     name: str
+    icon: str
     color: str
     status: str
     progress: int

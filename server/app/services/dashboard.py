@@ -106,6 +106,7 @@ class DashboardService:
             "id": project.id,
             "name": project.name,
             "color": project.color,
+            "icon": project.icon,
             "status": project.status,
             "progress": int(done / total * 100) if total else 0,
             "tasks_total": total,

@@ -1,8 +1,9 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 from .tag import TagResponse
 
 TaskStatus = Literal["todo", "in_progress", "review", "done"]
@@ -10,7 +11,14 @@ TaskStatus = Literal["todo", "in_progress", "review", "done"]
 TaskPriority = Literal["low", "medium", "high", "critical"]
 
 
-class TaskCreate(BaseModel):
+class TaskCreate(WriteModel):
+    nullable: ClassVar[set[str]] = {
+        "description",
+        "parent_task_id",
+        "assignee_id",
+        "start_at",
+        "due_at",
+    }
     project_id: int
     title: str = Field(min_length=1, max_length=500)
     description: str | None = None
@@ -23,7 +31,14 @@ class TaskCreate(BaseModel):
     position: int = 0
 
 
-class TaskUpdate(BaseModel):
+class TaskUpdate(WriteModel):
+    nullable: ClassVar[set[str]] = {
+        "description",
+        "parent_task_id",
+        "assignee_id",
+        "start_at",
+        "due_at",
+    }
     title: str | None = Field(default=None, min_length=1, max_length=500)
     description: str | None = None
     status: TaskStatus | None = None
@@ -35,7 +50,14 @@ class TaskUpdate(BaseModel):
     position: int | None = None
 
 
-class SubtaskCreate(BaseModel):
+class SubtaskCreate(WriteModel):
+    nullable: ClassVar[set[str]] = {
+        "description",
+        "parent_task_id",
+        "assignee_id",
+        "start_at",
+        "due_at",
+    }
     title: str = Field(min_length=1, max_length=500)
     description: str | None = None
     status: TaskStatus = "todo"

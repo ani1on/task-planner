@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from ..core.errors import AppException
 from ..models.project import Project
-from ..realtime import events, project_room, publish
+from ..realtime import events, project_room, publish, user_room
 from ..repositories.project import ProjectRepository
 from ..schemas.project import ProjectCreate, ProjectUpdate
 from .access import AccessService
@@ -55,6 +55,7 @@ class ProjectService:
             name=data.name,
             description=data.description,
             color=data.color,
+            icon=data.icon,
         )
 
         project = self.projects.create(project)
@@ -72,6 +73,7 @@ class ProjectService:
         )
 
         publish(
+            self.db,
             project_room(project.id),
             events.PROJECT_UPDATED,
             {
@@ -81,6 +83,7 @@ class ProjectService:
             },
         )
 
+        publish(self.db, user_room(user_id), events.PROJECT_UPDATED, {"id": project.id})
         return project
 
     def update(
@@ -114,6 +117,7 @@ class ProjectService:
         )
 
         publish(
+            self.db,
             project_room(project.id),
             events.PROJECT_UPDATED,
             {
@@ -148,6 +152,7 @@ class ProjectService:
         )
 
         publish(
+            self.db,
             project_room(project.id),
             events.PROJECT_UPDATED,
             {
@@ -179,6 +184,7 @@ class ProjectService:
         self.projects.delete(project)
 
         publish(
+            self.db,
             project_room(project_id),
             events.PROJECT_DELETED,
             {"id": project_id},

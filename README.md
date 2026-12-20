@@ -1,6 +1,30 @@
 # Task Planner
 
+[Развёртывание на сервере и обновления](docs/deploy.md) · [Проекты](docs/projects.png) · [Настройки](docs/settings.png)
+
+Для локальной разработки в PowerShell используйте Python 3.12 и Docker Compose. Если файла `.env` ещё нет, скопируйте `.env.example`.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+py -3.12 -m venv venv
+.\venv\Scripts\python.exe -m pip install -e ".[dev]"
+docker compose up -d postgres
+.\venv\Scripts\python.exe -m alembic upgrade head
+.\venv\Scripts\python.exe -m uvicorn server.main:app
+```
+
+Во втором терминале запустите `.\venv\Scripts\python.exe -m client.main`. Клиент по умолчанию использует `http://localhost:8000`.
+
+Иконки проектов доступны при создании и через меню «•••». Тема и уведомления привязаны к аккаунту на сервере. Фото профиля, акцент и стартовый экран хранятся локально для каждой пары сервер–пользователь.
+
 > Полнофункциональное приложение для управления задачами с десктопным клиентом, REST API и поддержкой реального времени.
+
+## Управление
+
+- **Ctrl+K** открывает поиск разделов и действий. Стрелки перемещают выделение, Enter подтверждает выбор, Esc закрывает окно.
+- **Ctrl+N** открывает создание задачи. **Ctrl+F** переводит фокус в поиск текущего раздела или открывает быстрый переход.
+- В [форме задачи](docs/task-form.png) срок можно назначить одной кнопкой. В [списке задач](docs/tasks.png) кнопка «Сбросить» снимает все фильтры.
+- В [форме проекта](docs/project-form.png) иконка и цвет выбираются нажатием на образец.
 
 ## 📋 Обзор
 
@@ -142,7 +166,7 @@ Task Planner — это комплексная система управлени
 | Search | `GET /search?q=` |
 | Profile | `GET/PATCH /users/me`, `GET/PATCH /users/me/settings` |
 | Health | `GET /health`, `GET /health/db` |
-| Realtime | `WS /ws?token=<access_token>` |
+| Realtime | `WS /ws` |
 
 ### Права доступа
 
@@ -153,7 +177,7 @@ Task Planner — это комплексная система управлени
 
 ### WebSocket
 
-Клиент подключается к `/ws?token=<access_token>` и может отправлять команды:
+Клиент передаёт заголовок Authorization при подключении к `/ws`. Сервер подписывает пользователя на доступные проекты. Поддерживаются команды
 
 ```json
 {"action": "ping"}
@@ -161,8 +185,8 @@ Task Planner — это комплексная система управлени
 {"action": "leave_project", "project_id": 1}
 ```
 
-События проекта (`task_created`, `task_updated`, `task_deleted`, `task_assigned`,
-`comment_created`, `member_added`, `member_removed`, `project_updated`) приходят
+События проекта (`TASK_CREATED`, `TASK_UPDATED`, `TASK_DELETED`, `TASK_ASSIGNED`,
+`COMMENT_CREATED`, `MEMBER_ADDED`, `MEMBER_REMOVED`, `PROJECT_UPDATED`) приходят
 в комнату `project:{id}`, уведомления и напоминания — в комнату `user:{id}`.
 
 ### Напоминания

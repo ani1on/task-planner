@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .common import WriteModel
 
 Frequency = Literal["daily", "weekly", "monthly"]
 
@@ -21,7 +23,8 @@ def _validate_days_of_week(
     return sorted(set(value))
 
 
-class RecurrenceBase(BaseModel):
+class RecurrenceBase(WriteModel):
+    nullable: ClassVar[set[str]] = {"days_of_week", "day_of_month", "end_at"}
     frequency: Frequency
     interval: int = Field(default=1, ge=1, le=365)
     days_of_week: list[int] | None = None
@@ -43,7 +46,8 @@ class RecurrenceCreate(RecurrenceBase):
     pass
 
 
-class RecurrenceUpdate(BaseModel):
+class RecurrenceUpdate(WriteModel):
+    nullable: ClassVar[set[str]] = {"days_of_week", "day_of_month", "end_at"}
     frequency: Frequency | None = None
     interval: int | None = Field(default=None, ge=1, le=365)
     days_of_week: list[int] | None = None

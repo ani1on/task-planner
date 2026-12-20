@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,6 +48,21 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from: str = "no-reply@task-planner.local"
     smtp_use_tls: bool = True
+
+    @model_validator(mode="after")
+    def validate_production(self):
+        if self.app_env == "production":
+            if self.app_debug or not self.rate_limit_enabled:
+                raise ValueError("Production requires debug off and rate limiting on")
+            if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith(
+                "your-secret"
+            ):
+                raise ValueError("Provide a random production JWT key")
+            if self.postgres_password == "task_planner" or not self.postgres_password:
+                raise ValueError("Replace the example database password")
+            if "*" in self.cors_origins:
+                raise ValueError("Specify explicit CORS origins")
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",

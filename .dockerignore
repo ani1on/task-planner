@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!requirements-server.lock
+!alembic.ini
+!alembic/
+!alembic/**
+!server/
+!server/**
+server/tests
+**/__pycache__
+**/*.pyc

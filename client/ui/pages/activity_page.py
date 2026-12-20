@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from client.api.client import ApiClient
 from client.api.mapper import format_relative
@@ -7,6 +7,7 @@ from client.core.worker import run_async
 from client.services.activity import ActivityService
 from client.services.projects import ProjectService
 from client.ui.components import EmptyState, SecondaryButton
+from client.ui.components.choice import Choice
 from client.ui.error_handler import error_message
 
 from .base_page import BasePage
@@ -30,7 +31,7 @@ class ActivityPage(BasePage):
         self._entries: list[Activity] = []
         self._has_more = False
 
-        self.project_combo = QComboBox()
+        self.project_combo = Choice(search="Проект")
         self.project_combo.addItem("Все проекты", None)
         self.project_combo.currentIndexChanged.connect(self.reload)
         self.add_action(self.project_combo)

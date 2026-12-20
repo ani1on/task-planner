@@ -37,6 +37,8 @@ class Project(Base):
         nullable=True,
     )
 
+    icon: Mapped[str] = mapped_column(String(20), server_default="folder")
+
     color: Mapped[str] = mapped_column(
         String(20),
         nullable=False,

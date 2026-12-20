@@ -72,11 +72,13 @@ class TaskRepository(BaseRepository[Task]):
     def list_subtasks(
         self,
         parent_task_id: int,
+        project_id: int,
     ) -> list[Task]:
         statement = self._with_tags(
             select(Task)
             .where(
                 Task.parent_task_id == parent_task_id,
+                Task.project_id == project_id,
                 Task.deleted_at.is_(None),
             )
             .order_by(

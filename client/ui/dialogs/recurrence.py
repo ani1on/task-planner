@@ -3,7 +3,6 @@ from datetime import datetime
 from PySide6.QtCore import QDateTime, QLocale, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDateTimeEdit,
     QHBoxLayout,
     QLabel,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from client.api.models import Recurrence
 from client.ui.components import FormField, PrimaryButton, SecondaryButton
+from client.ui.components.choice import Choice
 
 from .base import BaseDialog
 
@@ -48,7 +48,7 @@ class RecurrenceDialog(BaseDialog):
         self.layout.setContentsMargins(24, 22, 24, 20)
         self.layout.setSpacing(12)
 
-        self.frequency = QComboBox()
+        self.frequency = Choice()
         for label, value in FREQUENCIES:
             self.frequency.addItem(label, value)
         self.interval = QSpinBox()

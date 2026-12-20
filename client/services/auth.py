@@ -8,7 +8,9 @@ from client.core.session_store import SessionStore
 class AuthService:
     def __init__(self, api: ApiClient, session_store: SessionStore | None = None):
         self.api = api
-        self.session_store = session_store or SessionStore()
+        if isinstance(api, ApiClient):
+            api.refresh_access = self.refresh
+        self.session_store = session_store or SessionStore(getattr(api, "base_url", ""))
 
         self.access_token: str | None = None
         self.refresh_token: str | None = None

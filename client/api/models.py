@@ -65,6 +65,8 @@ class Project:
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
+    icon: str = "folder"
+
     @property
     def percent(self) -> int:
         if self.progress:

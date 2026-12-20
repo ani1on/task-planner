@@ -82,7 +82,9 @@ def refresh(
 ) -> TokenResponse:
     service = AuthService(db)
 
-    return service.refresh(data.refresh_token)
+    tokens = service.refresh(data.refresh_token)
+    db.commit()
+    return tokens
 
 
 @router.post("/logout", response_model=MessageResponse)
@@ -139,7 +141,7 @@ def forgot_password(
     # существует email или нет (защита от email enumeration).
 
     return MessageResponse(
-        message="If the email is registered, a password reset link has been sent"
+        message="If the email is registered, a password reset code has been sent"
     )
 
 

@@ -49,6 +49,7 @@ app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
     debug=settings.app_debug,
+    openapi_url=None if settings.app_env == "production" else "/openapi.json",
     lifespan=lifespan,
 )
 

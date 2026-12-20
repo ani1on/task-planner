@@ -1,3 +1,4 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QLineEdit
 
 from client.api.client import ApiClient
@@ -39,6 +40,7 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
         self.search_input.setObjectName("SearchInput")
         self.search_input.setPlaceholderText("Поиск проектов")
         self.search_input.setFixedWidth(220)
+        self.search_input.setClearButtonEnabled(True)
         self.search_input.addAction(
             make_icon("search"),
             QLineEdit.ActionPosition.LeadingPosition,
@@ -127,7 +129,7 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
             card.members_requested.connect(self.manage_members)
             card.save_requested.connect(self.save_project)
 
-            grid.addWidget(card, row, column)
+            grid.addWidget(card, row, column, Qt.AlignTop)
 
         for column in range(COLUMNS):
             grid.setColumnStretch(column, 1)
@@ -184,6 +186,7 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
                 "name": project.name,
                 "description": project.description,
                 "color": project.color,
+                "icon": project.icon,
                 "status": project.status,
             })
         self._project_models[project.id] = project

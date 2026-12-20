@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 from PySide6.QtCore import QDateTime, QLocale, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDateTimeEdit,
     QFrame,
     QHBoxLayout,
@@ -47,6 +46,7 @@ from client.ui.components import (
     SectionTitle,
     TextInput,
 )
+from client.ui.components.choice import Choice
 
 from .recurrence import FREQUENCIES
 from .reminders import ReminderManagerPanel
@@ -528,7 +528,7 @@ class TagsSection(_Section):
         self.chips = QHBoxLayout()
         self.chips.setSpacing(6)
 
-        self.combo = QComboBox()
+        self.combo = Choice(search="Тег")
         self.combo.setMinimumWidth(150)
 
         self.add_button = SecondaryButton("Добавить")
@@ -826,7 +826,7 @@ class RecurrenceSection(_Section):
 
         self.summary = QLabel()
         self.summary.setProperty("role", "muted")
-        self.frequency = QComboBox()
+        self.frequency = Choice()
         for label, value in FREQUENCIES:
             self.frequency.addItem(label, value)
         self.interval = QSpinBox()

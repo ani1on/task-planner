@@ -18,6 +18,7 @@ from client.ui.components import (
     PrimaryButton,
     TextInput,
 )
+from client.ui.dialogs.reset_password import ResetPasswordDialog
 from client.ui.error_handler import error_message
 
 
@@ -67,6 +68,7 @@ class LoginPage(QWidget):
             field.field.returnPressed.connect(self.login)
 
         forgot_row = QHBoxLayout()
+        forgot_row.addWidget(LinkButton("Ввести код из письма", self.reset_password))
         forgot_row.addStretch()
         forgot_row.addWidget(LinkButton("Забыли пароль?", self.forgot_password))
         card.body.addLayout(forgot_row)
@@ -141,8 +143,22 @@ class LoginPage(QWidget):
             return
 
         self.form_error.show_message(
-            "Если email зарегистрирован, ссылка для восстановления отправлена.",
+            "Если email зарегистрирован, код восстановления отправлен.",
             variant="success",
+        )
+
+    def reset_password(self):
+        dialog = ResetPasswordDialog(self)
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+        try:
+            self.auth_service.reset_password(*dialog.values())
+        except Exception as error:
+            self.form_error.show_message(error_message(error))
+            return
+        self.password_field.field.clear()
+        self.form_error.show_message(
+            "Пароль изменён. Войдите с новым паролем.", variant="success"
         )
 
     def open_register(self):

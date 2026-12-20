@@ -135,15 +135,12 @@ class ReminderService:
     def process_due(
         self,
         now: datetime | None = None,
+        user_id: int | None = None,
     ) -> int:
         """Создаёт уведомления для всех наступивших напоминаний."""
         current = ensure_utc(now or utcnow())
 
-        due = [
-            reminder
-            for reminder in self.reminders.list_pending()
-            if ensure_utc(reminder.remind_at) <= current
-        ]
+        due = self.reminders.list_pending(before=current, user_id=user_id)
 
         for reminder in due:
             self.notifications.notify(
@@ -158,6 +155,7 @@ class ReminderService:
             reminder.sent_at = current
 
             publish(
+                self.db,
                 user_room(reminder.user_id),
                 events.REMINDER_SENT,
                 {

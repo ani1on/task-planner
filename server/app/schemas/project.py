@@ -1,16 +1,39 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 
-class ProjectCreate(BaseModel):
+ProjectIcon = Literal[
+    "folder",
+    "calendar",
+    "grid",
+    "list",
+    "columns",
+    "note",
+    "clock",
+    "sun",
+    "moon",
+    "bell",
+    "star",
+    "heart",
+    "code",
+    "flag",
+]
+
+
+class ProjectCreate(WriteModel):
+    icon: ProjectIcon = "folder"
+    nullable: ClassVar[set[str]] = {"description"}
     name: str = Field(min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=5555)
     color: str = Field(default="blue", max_length=20)
 
 
-class ProjectUpdate(BaseModel):
+class ProjectUpdate(WriteModel):
+    icon: ProjectIcon | None = None
+    nullable: ClassVar[set[str]] = {"description"}
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=5555)
     color: str | None = Field(default=None, max_length=20)
@@ -24,6 +47,7 @@ class ProjectResponse(BaseModel):
     owner_id: int
     name: str
     description: str | None
+    icon: ProjectIcon
     color: str
     status: str
     role: str | None = None

@@ -2,14 +2,16 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 
-class TagCreate(BaseModel):
+
+class TagCreate(WriteModel):
     project_id: int
     name: str = Field(min_length=1, max_length=100)
     color: str = Field(default="blue", max_length=20)
 
 
-class TagUpdate(BaseModel):
+class TagUpdate(WriteModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     color: str | None = Field(default=None, max_length=20)
 

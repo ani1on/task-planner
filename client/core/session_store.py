@@ -38,6 +38,10 @@ class SessionStore:
     CRED_PERSIST_LOCAL_MACHINE = 2
     ERROR_NOT_FOUND = 1168
 
+    def __init__(self, base_url: str = ""):
+        if base_url:
+            self.TARGET_NAME = f"Task Planner / {base_url.rstrip('/')}"
+
     @staticmethod
     def _keyring():
         try:

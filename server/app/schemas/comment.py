@@ -2,13 +2,15 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .common import WriteModel
 
-class CommentCreate(BaseModel):
+
+class CommentCreate(WriteModel):
     task_id: int
     content: str = Field(min_length=1)
 
 
-class CommentUpdate(BaseModel):
+class CommentUpdate(WriteModel):
     content: str = Field(min_length=1)
 
 
