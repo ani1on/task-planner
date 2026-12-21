@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from ..models.activity_log import ActivityLog
 from .base import BaseRepository
-from .project import accessible_project_ids
+from .project import accessible_project_ids, outside_archive
 
 
 class ActivityLogRepository(BaseRepository[ActivityLog]):
@@ -19,6 +19,7 @@ class ActivityLogRepository(BaseRepository[ActivityLog]):
         offset: int = 0,
     ) -> list[ActivityLog]:
         statement = select(ActivityLog).where(
+            outside_archive(ActivityLog.project_id, ActivityLog.task_id),
             or_(
                 ActivityLog.project_id.in_(accessible_project_ids(user_id)),
                 ActivityLog.user_id == user_id,

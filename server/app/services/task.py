@@ -181,7 +181,31 @@ class TaskService:
             },
         )
 
+        self._sync_parent(task.parent_task_id, task.project_id, user_id)
         return task
+
+    def _sync_parent(
+        self, parent_id: int | None, project_id: int, user_id: int
+    ) -> None:
+        if parent_id is None:
+            return
+        parent = self.db.scalar(
+            select(Task)
+            .where(
+                Task.id == parent_id,
+                Task.project_id == project_id,
+                Task.deleted_at.is_(None),
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if parent is None:
+            return
+        total, completed = self.subtask_progress(parent)
+        if total and total == completed and parent.status != "done":
+            self.update(parent, user_id, TaskUpdate(status="done"))
+        elif total > completed and parent.status == "done":
+            self.update(parent, user_id, TaskUpdate(status="in_progress"))
 
     def update(
         self,
@@ -193,6 +217,12 @@ class TaskService:
 
         changes = data.model_dump(exclude_unset=True)
 
+        if changes.get("status") == "done" and task.status != "done":
+            total, completed = self.subtask_progress(task)
+            if completed < total:
+                raise AppException(
+                    409, "Сначала выполните все подзадачи", "unfinished_subtasks"
+                )
         if "parent_task_id" in changes:
             self._validate_parent(task.project_id, changes["parent_task_id"], task.id)
         self._validate_dates(
@@ -278,6 +308,13 @@ class TaskService:
             },
         )
 
+        if (
+            "parent_task_id" in changes
+            and old_values["parent_task_id"] != task.parent_task_id
+        ):
+            self._sync_parent(old_values["parent_task_id"], task.project_id, user_id)
+        if task.status != old_status or "parent_task_id" in changes:
+            self._sync_parent(task.parent_task_id, task.project_id, user_id)
         return task
 
     def soft_delete(
@@ -319,6 +356,8 @@ class TaskService:
                 "project_id": task.project_id,
             },
         )
+
+        self._sync_parent(task.parent_task_id, task.project_id, user_id)
 
     # ------------------------------------------------------------------
     # Подзадачи
@@ -391,6 +430,7 @@ class TaskService:
             },
         )
 
+        self._sync_parent(subtask.parent_task_id, subtask.project_id, user_id)
         return subtask
 
     # ------------------------------------------------------------------

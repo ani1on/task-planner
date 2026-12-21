@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateTimeEdit,
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from client.api.models import Recurrence
 from client.ui.components import FormField, PrimaryButton, SecondaryButton
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 
 from .base import BaseDialog
 
@@ -30,11 +31,7 @@ def _iso(editor: QDateTimeEdit) -> str:
 
 
 def _editor(value: datetime) -> QDateTimeEdit:
-    editor = QDateTimeEdit(QDateTime(value))
-    editor.setCalendarPopup(True)
-    editor.setDisplayFormat("dd.MM.yyyy HH:mm")
-    editor.setLocale(QLocale("ru_RU"))
-    editor.calendarWidget().setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+    editor = DateField(QDateTime(value))
     return editor
 
 

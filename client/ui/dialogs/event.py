@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateTimeEdit,
@@ -12,6 +12,7 @@ from client.api.models import Event, Project
 from client.services.reminders import ReminderService
 from client.ui.components import FormField, PrimaryButton, SecondaryButton, TextInput
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 
 from .base import BaseDialog
 
@@ -113,11 +114,7 @@ class EventDialog(BaseDialog):
 
     @staticmethod
     def _datetime_edit(value: datetime) -> QDateTimeEdit:
-        editor = QDateTimeEdit(_widget_datetime(value, datetime.now().astimezone()))
-        editor.setCalendarPopup(True)
-        editor.setDisplayFormat("dd.MM.yyyy HH:mm")
-        editor.setLocale(QLocale("ru_RU"))
-        editor.calendarWidget().setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+        editor = DateField(_widget_datetime(value, datetime.now().astimezone()))
         return editor
 
     def _delete(self):

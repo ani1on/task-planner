@@ -180,6 +180,15 @@ def test_subtasks_flow(auth_client: TestClient) -> None:
 
     assert progress.status_code == 200
     assert progress.json() == {"total": 2, "completed": 1}
+    parent_url = f"/tasks/{task['id']}"
+    child_url = f"/tasks/{first.json()['id']}"
+    assert auth_client.patch(parent_url, json={"status": "done"}).status_code == 409
+    assert auth_client.patch(child_url, json={"status": "done"}).status_code == 200
+    parent = auth_client.get(parent_url).json()
+    assert parent["status"] == "done" and parent["completed_at"]
+    assert auth_client.patch(child_url, json={"status": "todo"}).status_code == 200
+    parent = auth_client.get(parent_url).json()
+    assert parent["status"] == "in_progress" and parent["completed_at"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -231,9 +240,7 @@ def test_recurrence_flow(auth_client: TestClient) -> None:
     project = create_project(auth_client)
     task = create_task(auth_client, project["id"])
 
-    assert (
-        auth_client.get(f"/tasks/{task['id']}/recurrence").status_code == 404
-    )
+    assert auth_client.get(f"/tasks/{task['id']}/recurrence").status_code == 404
 
     start_at = datetime.now(timezone.utc)
 
@@ -311,13 +318,11 @@ def test_weekly_recurrence_respects_interval_across_occurrences(
     next_task = auth_client.post(f"/tasks/{task['id']}/next-occurrence")
 
     assert next_task.status_code == 201, next_task.text
-    next_recurrence = auth_client.get(
-        f"/tasks/{next_task.json()['id']}/recurrence"
-    )
+    next_recurrence = auth_client.get(f"/tasks/{next_task.json()['id']}/recurrence")
     assert next_recurrence.status_code == 200
-    assert parse_utc_datetime(
-        next_recurrence.json()["next_run_at"]
-    ) == datetime(2026, 1, 19, 9, tzinfo=timezone.utc)
+    assert parse_utc_datetime(next_recurrence.json()["next_run_at"]) == datetime(
+        2026, 1, 19, 9, tzinfo=timezone.utc
+    )
 
 
 def test_monthly_recurrence_keeps_day_and_calendar_due_date(
@@ -342,9 +347,9 @@ def test_monthly_recurrence_keeps_day_and_calendar_due_date(
     )
 
     assert recurrence.status_code == 200, recurrence.text
-    assert parse_utc_datetime(
-        recurrence.json()["next_run_at"]
-    ) == datetime(2026, 2, 28, 9, tzinfo=timezone.utc)
+    assert parse_utc_datetime(recurrence.json()["next_run_at"]) == datetime(
+        2026, 2, 28, 9, tzinfo=timezone.utc
+    )
 
     completed = auth_client.patch(
         f"/tasks/{task['id']}",
@@ -358,13 +363,11 @@ def test_monthly_recurrence_keeps_day_and_calendar_due_date(
         2026, 2, 28, 9, tzinfo=timezone.utc
     )
 
-    next_recurrence = auth_client.get(
-        f"/tasks/{next_task['id']}/recurrence"
-    )
+    next_recurrence = auth_client.get(f"/tasks/{next_task['id']}/recurrence")
     assert next_recurrence.status_code == 200
-    assert parse_utc_datetime(
-        next_recurrence.json()["next_run_at"]
-    ) == datetime(2026, 3, 31, 9, tzinfo=timezone.utc)
+    assert parse_utc_datetime(next_recurrence.json()["next_run_at"]) == datetime(
+        2026, 3, 31, 9, tzinfo=timezone.utc
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -554,9 +557,7 @@ def test_assignment_notification(
 
     notifications = other_client.get("/notifications").json()
 
-    assert any(
-        item["type"] == "task_assigned" for item in notifications
-    )
+    assert any(item["type"] == "task_assigned" for item in notifications)
 
 
 # ---------------------------------------------------------------------------
@@ -803,3 +804,63 @@ def test_password_reset_flow(auth_client, monkeypatch):
         ).status_code
         == 200
     )
+
+
+def test_archive_hides_related_data_and_restores_it(auth_client):
+    client = auth_client
+    project = create_project(client, "ArchiveDemo")
+    pid = project["id"]
+    task = create_task(client, pid, "ArchiveDemo task")
+    active = create_project(client, "Visible")
+    visible = create_task(client, active["id"])
+    path = f"/projects/{pid}"
+
+    def create(route, **data):
+        response = client.post(route, json=data)
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    personal = create("/notes", title="Personal", content="Keep")
+    create("/notes", title="ArchiveDemo note", content="Hidden", task_id=task["id"])
+    event = create(
+        "/events",
+        project_id=pid,
+        title="Meeting",
+        start_at="2030-01-01T10:00:00Z",
+        end_at="2030-01-01T11:00:00Z",
+    )
+    past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    create("/reminders", event_id=event, remind_at=past)
+    create("/reminders", task_id=task["id"], remind_at=past)
+    create(
+        "/notifications",
+        type="comment",
+        title="Hidden",
+        message="test",
+        task_id=task["id"],
+    )
+    assert client.post(path + "/archive").status_code == 200
+    assert [t["id"] for t in client.get("/tasks").json()] == [visible["id"]]
+    assert [n["id"] for n in client.get("/notes").json()] == [personal]
+    for route in [
+        "/events",
+        "/reminders",
+        "/notifications",
+        f"/activity?project_id={pid}",
+    ]:
+        assert client.get(route).json() == [], route
+    assert client.post("/reminders/process-due").json()["processed"] == 0
+    assert client.get("/notifications/unread-count").json()["count"] == 0
+    data = client.get("/dashboard").json()
+    assert data["stats"]["total"] == data["total_projects"] == 1
+    results = client.get("/search?q=ArchiveDemo").json()
+    assert not any(results[key] for key in ["notes", "tasks", "projects", "checklists"])
+    assert client.get("/projects?status_filter=archived").json()[0]["id"] == pid
+    assert client.patch(path, json={"status": "active"}).status_code == 200
+    assert len(client.get("/tasks").json()) == 2
+    assert len(client.get("/notes").json()) == 2
+    assert client.get("/events").json()[0]["id"] == event
+    assert client.post("/reminders/process-due").json()["processed"] == 2
+    assert client.get("/notifications/unread-count").json()["count"] == 3
+    assert client.post(path + "/archive").status_code == 200
+    assert client.get("/notifications/unread-count").json()["count"] == 0

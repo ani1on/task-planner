@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..models.event import Event
 from .base import BaseRepository
+from .project import outside_archive
 
 
 class EventRepository(BaseRepository[Event]):
@@ -19,6 +20,7 @@ class EventRepository(BaseRepository[Event]):
         project_id: int | None = None,
     ) -> list[Event]:
         statement = select(Event).where(
+            outside_archive(Event.project_id, Event.task_id),
             Event.user_id == user_id,
             Event.deleted_at.is_(None),
         )

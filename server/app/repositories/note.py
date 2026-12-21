@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from ..models.note import Note
 from .base import BaseRepository
+from .project import outside_archive
 
 
 class NoteRepository(BaseRepository[Note]):
@@ -17,6 +18,7 @@ class NoteRepository(BaseRepository[Note]):
         search: str | None = None,
     ) -> list[Note]:
         statement = select(Note).where(
+            outside_archive(Note.project_id, Note.task_id),
             Note.user_id == user_id,
             Note.deleted_at.is_(None),
         )

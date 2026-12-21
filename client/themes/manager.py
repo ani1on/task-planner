@@ -3,6 +3,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 
 ACCENTS = {
+    "lagoon": ("Лагуна", "#087865", "#055e50", "#dcf4ec", "#63dac1", "#173e3a"),
     "iris": ("Ирис", "#6252d6", "#5141bf", "#edeaff", "#b8aeff", "#30294f"),
     "ocean": ("Океан", "#1667cd", "#1256aa", "#e4f0ff", "#89bbff", "#203758"),
     "pine": ("Хвоя", "#087b6e", "#056357", "#def5ef", "#64e1c4", "#143f39"),
@@ -15,7 +16,7 @@ class ThemeManager:
         self.app = app
 
         self.current_theme = "light"
-        self.accent = "iris"
+        self.accent = "lagoon"
 
         self.themes_path = Path(__file__).parent
 
@@ -45,7 +46,25 @@ class ThemeManager:
         )
         for old, new in palette.items():
             stylesheet = stylesheet.replace(old, new)
-        self.app.setStyleSheet(stylesheet)
+        colors = (
+            ("#f3f6f7", "#ffffff", "#dde5e8", "#162e38", "#596e79")
+            if theme == "light"
+            else ("#10191f", "#18252e", "#30424d", "#edf5f5", "#adc1c9")
+        )
+        tokens = dict(
+            zip(("canvas", "surface", "edge", "text", "muted"), colors, strict=True)
+        )
+        tokens.update(
+            tick=(self.themes_path / "check.svg").as_posix(),
+            solid=base,
+            hover=hover,
+            accent=base if theme == "light" else bright,
+            soft=tint if theme == "light" else dark_tint,
+        )
+        workspace = (self.themes_path / "workspace.qss").read_text(encoding="utf-8")
+        for token, color in tokens.items():
+            workspace = workspace.replace("@" + token, color)
+        self.app.setStyleSheet(stylesheet + "\n" + workspace)
 
         self.current_theme = theme
 

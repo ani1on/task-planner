@@ -2,15 +2,9 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import pytest
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from client.ui.dialogs.notifications import NotificationsPanel
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 class FakeApi:
@@ -77,7 +71,7 @@ def test_notifications_panel_marks_selected_card_read(qapp):
     mark_read = next(
         button
         for button in card.findChildren(QPushButton)
-        if button.text() == "Отметить прочитанным"
+        if button.accessibleName() == "Отметить прочитанным"
     )
     mark_read.click()
     qapp.processEvents()
@@ -85,3 +79,30 @@ def test_notifications_panel_marks_selected_card_read(qapp):
     assert all(item.is_read for item in panel._notifications if item.id == 3)
     assert panel.unread_count.text() == "Непрочитанных: 1"
     assert changed == [True]
+
+
+def test_overlay_preserves_geometry_and_dismisses(qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+    host = QWidget()
+    host.resize(920, 630)
+    content = QPushButton("Content")
+    QVBoxLayout(host).addWidget(content)
+    host.show()
+    qapp.processEvents()
+    before = content.geometry()
+    panel = NotificationsPanel(FakeApi(), host)
+    panel.reload()
+    panel.show()
+    qapp.processEvents()
+    assert content.geometry() == before
+    assert panel.width() <= 380 and panel.height() <= 400
+    assert panel.isVisible()
+    QTest.keyClick(host, Qt.Key_Escape)
+    assert panel.isHidden()
+    panel.show()
+    QTest.mouseClick(content, Qt.LeftButton)
+    assert panel.isHidden()
+    host.close()

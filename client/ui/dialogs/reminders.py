@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import (
     QDateTimeEdit,
     QFrame,
@@ -13,6 +13,7 @@ from client.api.models import Reminder
 from client.services.reminders import ReminderService
 from client.ui.components import PrimaryButton, SecondaryButton
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 from client.ui.error_handler import handle_api_error
 
 CHANNELS = (
@@ -24,11 +25,7 @@ STATUSES = ("pending", "sent", "cancelled")
 
 
 def _datetime_edit(value: datetime) -> QDateTimeEdit:
-    editor = QDateTimeEdit(QDateTime(value))
-    editor.setCalendarPopup(True)
-    editor.setDisplayFormat("dd.MM.yyyy HH:mm")
-    editor.setLocale(QLocale("ru_RU"))
-    editor.calendarWidget().setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+    editor = DateField(QDateTime(value))
     return editor
 
 

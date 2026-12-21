@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from ..models.tag import Tag
 from .base import BaseRepository
-from .project import accessible_project_ids
+from .project import accessible_project_ids, active_project_ids
 
 
 class TagRepository(BaseRepository[Tag]):
@@ -16,7 +16,7 @@ class TagRepository(BaseRepository[Tag]):
         project_id: int | None = None,
     ) -> list[Tag]:
         statement = select(Tag).where(
-            Tag.project_id.in_(accessible_project_ids(user_id)),
+            Tag.project_id.in_(active_project_ids(user_id)),
         )
 
         if project_id is not None:

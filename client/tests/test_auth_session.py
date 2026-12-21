@@ -2,19 +2,12 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import pytest
 from PySide6.QtCore import QThreadPool
-from PySide6.QtWidgets import QApplication
 
 from client.api.errors import UnauthorizedError
 from client.services.auth import AuthService
 from client.themes.manager import ThemeManager
 from client.ui.app_window import AppWindow
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 class FakeSessionStore:

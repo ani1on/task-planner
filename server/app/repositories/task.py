@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..models.task import Task
 from ..models.task_tag import TaskTag
 from .base import BaseRepository
-from .project import accessible_project_ids
+from .project import accessible_project_ids, active_project_ids
 
 
 class TaskRepository(BaseRepository[Task]):
@@ -29,7 +29,7 @@ class TaskRepository(BaseRepository[Task]):
     ) -> list[Task]:
         statement = self._with_tags(
             select(Task).where(
-                Task.project_id.in_(accessible_project_ids(user_id)),
+                Task.project_id.in_(active_project_ids(user_id)),
                 Task.deleted_at.is_(None),
             )
         )
@@ -115,7 +115,7 @@ class TaskRepository(BaseRepository[Task]):
         statement = self._with_tags(
             select(Task)
             .where(
-                Task.project_id.in_(accessible_project_ids(user_id)),
+                Task.project_id.in_(active_project_ids(user_id)),
                 Task.deleted_at.is_(None),
                 or_(
                     Task.title.ilike(pattern),

@@ -103,12 +103,12 @@ class TasksPage(TaskActionsMixin, BasePage):
             lambda _index: self._render_tasks()
         )
         filters.addWidget(self.tag_combo)
-        filters.addStretch()
+
 
         self.search_input = QLineEdit()
         self.search_input.setObjectName("SearchInput")
         self.search_input.setPlaceholderText("Поиск задач")
-        self.search_input.setFixedWidth(190)
+        self.search_input.setMinimumWidth(210)
         self.search_input.setClearButtonEnabled(True)
         self.search_input.addAction(
             make_icon("search"),
@@ -117,7 +117,7 @@ class TasksPage(TaskActionsMixin, BasePage):
         self.search_input.textChanged.connect(
             lambda _text: self._render_tasks()
         )
-        filters.addWidget(self.search_input)
+        filters.insertWidget(0,self.search_input,1)
         self.reset = SecondaryButton("Сбросить")
         self.reset.clicked.connect(self.reset_filters)
         self.reset.setEnabled(False)
@@ -157,7 +157,8 @@ class TasksPage(TaskActionsMixin, BasePage):
 
         layout.addStretch()
 
-        self.content_layout.addLayout(layout)
+        layout.setContentsMargins(28,0,28,8)
+        self.layout().insertLayout(1,layout)
 
     # ------------------------------------------------------------------
     # Данные
@@ -179,7 +180,7 @@ class TasksPage(TaskActionsMixin, BasePage):
         subtask_parent_ids = {
             task.parent_task_id
             for task in tasks_data
-            if task.parent_task_id is not None
+            if task.parent_task_id is not None and not task.is_done
         }
         views = []
         for task in tasks_data:

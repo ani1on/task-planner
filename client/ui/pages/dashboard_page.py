@@ -1,4 +1,6 @@
-﻿from PySide6.QtWidgets import (
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -22,7 +24,6 @@ from client.ui.components import (
     PrimaryButton,
     ProgressBar,
     SectionTitle,
-    StatCard,
     TaskCard,
 )
 from client.ui.components.project_icon import IconTile
@@ -30,6 +31,26 @@ from client.ui.crud_actions import TaskActionsMixin
 from client.ui.error_handler import error_message
 
 from .base_page import BasePage
+
+
+class CompletionRing(QLabel):
+    def __init__(self, value):
+        super().__init__(f"{value}%")
+        self.value = value
+        self.setAlignment(Qt.AlignCenter)
+        self.setObjectName("Ring")
+        self.setFixedSize(92, 92)
+        self.setToolTip("Доля выполненных задач")
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.Antialiasing)
+            bounds = self.rect().adjusted(6, 6, -6, -6)
+            painter.setPen(QPen(QColor("#39535d"), 8))
+            painter.drawEllipse(bounds)
+            painter.setPen(QPen(QColor("#6ae3c1"), 8, Qt.SolidLine, Qt.RoundCap))
+            painter.drawArc(bounds, 90 * 16, round(-57.6 * self.value))
 
 
 class ProjectProgressRow(QFrame):
@@ -110,9 +131,7 @@ class DashboardPage(TaskActionsMixin, BasePage):
         dashboard = self.dashboard_service.get()
         tasks = self.task_service.list()
         parent_ids = {
-            task.parent_task_id
-            for task in tasks
-            if task.parent_task_id is not None
+            task.parent_task_id for task in tasks if task.parent_task_id is not None and not task.is_done
         }
         return dashboard, parent_ids
 
@@ -140,28 +159,34 @@ class DashboardPage(TaskActionsMixin, BasePage):
         self._build_columns(dashboard)
 
     def _build_stats(self, stats: list[dict]):
-        layout = QHBoxLayout()
-        layout.setSpacing(16)
-
+        summary = QFrame()
+        summary.setObjectName("Overview")
+        row = QHBoxLayout(summary)
+        row.setContentsMargins(26, 20, 26, 20)
+        row.setSpacing(22)
+        total = int(stats[0]["value"])
+        done = int(stats[2]["value"])
+        row.addWidget(CompletionRing(round(100 * done / total) if total else 0))
         for stat in stats:
-            layout.addWidget(
-                StatCard(
-                    label=stat["label"],
-                    value=stat["value"],
-                    accent=stat["accent"],
-                ),
-                1,
-            )
-
-        self.content_layout.addLayout(layout)
+            column = QVBoxLayout()
+            column.setSpacing(3)
+            column.addStretch()
+            number = QLabel(stat["value"])
+            number.setObjectName("StatNumber")
+            number.setProperty("kind", stat["accent"])
+            label = QLabel(stat["label"])
+            label.setObjectName("StatName")
+            column.addWidget(number)
+            column.addWidget(label)
+            column.addStretch()
+            row.addLayout(column, 1)
+        self.content_layout.addWidget(summary)
 
     def _build_columns(self, dashboard: Dashboard):
         layout = QHBoxLayout()
         layout.setSpacing(16)
 
-        project_names = {
-            project.id: project.name for project in dashboard.projects
-        }
+        project_names = {project.id: project.name for project in dashboard.projects}
 
         today_tasks = [
             {
@@ -169,15 +194,11 @@ class DashboardPage(TaskActionsMixin, BasePage):
                 "has_subtasks": task.id in self._subtask_parent_ids,
             }
             for task in [
-                task
-                for task in dashboard.upcoming_tasks
-                if task.parent_task_id is None
+                task for task in dashboard.upcoming_tasks if task.parent_task_id is None
             ][:3]
         ]
 
-        project_rows = [
-            project_view(project) for project in dashboard.projects[:3]
-        ]
+        project_rows = [project_view(project) for project in dashboard.projects[:3]]
 
         layout.addLayout(self._build_today(today_tasks), 1)
         layout.addLayout(self._build_project_rows(project_rows), 1)

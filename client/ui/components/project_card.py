@@ -51,21 +51,21 @@ class ProjectCard(QFrame):
         self.color_dot = dot
 
         name = QLabel(project.get("name", ""))
+        name.setWordWrap(True)
         name.setProperty("role", "card-title")
         self.name_label = name
 
         self.more_button = QToolButton()
-        self.more_button.setText("•••")
+        self.more_button.setText("Изменить")
+        self.more_button.setProperty("panel", "true")
         self.more_button.setAutoRaise(True)
-        self.more_button.setFixedSize(32, 28)
+        self.more_button.setFixedSize(90, 30)
         self.more_button.setToolTip("Изменить проект и дополнительные действия")
         self.more_button.setProperty("icon", "true")
         self.more_button.clicked.connect(self.toggle_details)
 
         header.addWidget(dot)
-        header.addWidget(name)
-        header.addStretch()
-
+        header.addWidget(name, 1)
 
         status = project.get("status", "active")
         self.status_badge = Badge(
@@ -87,7 +87,7 @@ class ProjectCard(QFrame):
         progress = ProgressBar(percent)
         self.progress = progress
 
-        progress_label = QLabel(f"{done} из {total} задач")
+        progress_label = QLabel(f"{done} из {total} задач  ·  {percent}%")
         progress_label.setProperty("role", "muted")
         self.progress_label = progress_label
 
@@ -103,7 +103,7 @@ class ProjectCard(QFrame):
         layout.addLayout(header)
         layout.addWidget(description)
         layout.addWidget(progress)
-        layout.addWidget(progress_label)
+        members_layout.addWidget(progress_label)
         layout.addLayout(members_layout)
 
         self.details = QFrame()
@@ -119,7 +119,7 @@ class ProjectCard(QFrame):
         self.description_input = QPlainTextEdit(project.get("description", ""))
         self.description_input.setPlaceholderText("Описание проекта")
         self.description_input.setFixedHeight(72)
-        self.color_combo = Choice(6,mode="color")
+        self.color_combo = Choice(6, mode="color")
         for key, label in PROJECT_COLOR_LABELS.items():
             self.color_combo.addItem(label, key)
         self._select(self.color_combo, project.get("color", "blue"))
@@ -150,9 +150,7 @@ class ProjectCard(QFrame):
         )
         delete = QPushButton("Удалить")
         delete.setProperty("variant", "danger")
-        delete.clicked.connect(
-            lambda: self.delete_requested.emit(self._project_id())
-        )
+        delete.clicked.connect(lambda: self.delete_requested.emit(self._project_id()))
         actions.addWidget(save)
         actions.addWidget(members_button)
         actions.addWidget(delete)
@@ -171,6 +169,7 @@ class ProjectCard(QFrame):
     def toggle_details(self):
         visible = self.details.isHidden()
         self.details.setVisible(visible)
+        self.more_button.setText("Свернуть" if visible else "Изменить")
         if not visible and self.members_panel is not None:
             self.members_panel.hide()
 
@@ -221,5 +220,6 @@ class ProjectCard(QFrame):
         self.status_badge.set_variant(
             "success" if project.get("status") == "active" else "neutral"
         )
+
     def _project_id(self) -> int:
         return int(self.project.get("id") or 0)

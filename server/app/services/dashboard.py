@@ -18,7 +18,7 @@ class DashboardService:
 
     def build(self, user_id: int) -> dict[str, Any]:
         tasks = self.tasks.list_for_user(user_id)
-        projects = self.projects.list_for_user(user_id)
+        projects = self.projects.list_for_user(user_id, status="active")
 
         progress = self.projects.progress_map([project.id for project in projects])
 

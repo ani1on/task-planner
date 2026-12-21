@@ -102,4 +102,4 @@ testpaths = ["server/tests", "client/tests"]
 asyncio_mode = "auto"
 
 [tool.setuptools.package-data]
-"client.themes" = ["*.qss"]
+"client.themes" = ["*.qss", "*.svg"]

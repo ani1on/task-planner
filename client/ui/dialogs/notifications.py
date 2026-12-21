@@ -1,9 +1,12 @@
 from dataclasses import replace
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -34,7 +37,7 @@ class NotificationsPanel(QFrame):
         self.notification_cards: list[NotificationItem] = []
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 14, 16, 14)
+        root.setContentsMargins(12, 10, 12, 10)
         root.setSpacing(10)
 
         heading = QHBoxLayout()
@@ -44,7 +47,7 @@ class NotificationsPanel(QFrame):
 
         self.unread_count = QLabel()
         self.unread_count.setProperty("role", "notification-count")
-        heading.addWidget(self.unread_count)
+        self.unread_count.hide()
         heading.addStretch()
 
         close_button = QPushButton("×")
@@ -54,10 +57,6 @@ class NotificationsPanel(QFrame):
         close_button.clicked.connect(self.hide)
         heading.addWidget(close_button)
         root.addLayout(heading)
-
-        subtitle = QLabel("Важные обновления по задачам и проектам")
-        subtitle.setProperty("role", "muted")
-        root.addWidget(subtitle)
 
         controls = QHBoxLayout()
         controls.setSpacing(8)
@@ -79,14 +78,14 @@ class NotificationsPanel(QFrame):
 
         self.mark_all_button = SecondaryButton("Прочитать все")
         self.mark_all_button.clicked.connect(self.mark_all)
-        controls.addWidget(self.mark_all_button)
+        heading.insertWidget(2, self.mark_all_button)
         root.addLayout(controls)
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setObjectName("NotificationScroll")
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self.scroll_area.setMinimumHeight(130)
+        self.scroll_area.setMinimumHeight(94)
         self.scroll_area.setMaximumHeight(330)
 
         self.items_host = QWidget()
@@ -96,7 +95,71 @@ class NotificationsPanel(QFrame):
         self.scroll_area.setWidget(self.items_host)
         root.addWidget(self.scroll_area)
 
-        self.reload()
+        self.setObjectName("NotificationsOverlay")
+        if parent is None:
+            self.reload()
+        else:
+            shadow = QGraphicsDropShadowEffect(self)
+            shadow.setBlurRadius(25)
+            shadow.setOffset(0, 6)
+            shadow.setColor(QColor(0, 0, 0, 65))
+            self.setGraphicsEffect(shadow)
+
+    def place(self):
+        parent = self.parentWidget()
+        if parent is None:
+            return
+        height = 112 + (
+            min(
+                286,
+                sum(card.sizeHint().height() + 8 for card in self.notification_cards),
+            )
+            if self.notification_cards
+            else 104
+        )
+        width = min(378, parent.width() - 32)
+        self.setGeometry(
+            parent.width() - width - 18, 58, width, min(height, parent.height() - 78)
+        )
+        self.raise_()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.parentWidget() is not None:
+            self.place()
+            QApplication.instance().installEventFilter(self)
+
+    def hideEvent(self, event):
+        QApplication.instance().removeEventFilter(self)
+        super().hideEvent(event)
+
+    def eventFilter(self, watched, event):
+        if (
+            event.type() == QEvent.KeyPress
+            and event.key() == Qt.Key_Escape
+            and QApplication.activeModalWidget() is None
+        ):
+            self.hide()
+            return True
+        if event.type() == QEvent.MouseButtonPress and isinstance(watched, QWidget):
+            if QApplication.activeModalWidget() is not None:
+                return False
+            header = getattr(self.parentWidget(), "header", None)
+            bell = getattr(header, "notifications_button", None)
+            if (
+                watched is not self
+                and not self.isAncestorOf(watched)
+                and watched is not bell
+                and (bell is None or not bell.isAncestorOf(watched))
+            ):
+                self.hide()
+        if (
+            event.type() == QEvent.WindowDeactivate
+            and watched is self.window()
+            and not QApplication.activeModalWidget()
+        ):
+            self.hide()
+        return False
 
     def reload(self):
         try:
@@ -150,6 +213,7 @@ class NotificationsPanel(QFrame):
                 title = "Пока нет уведомлений"
                 message = "Новые события появятся здесь."
             self._add_empty_state(title, message)
+            self.place()
             return
 
         for notification in visible_notifications:
@@ -160,6 +224,7 @@ class NotificationsPanel(QFrame):
             self.items_layout.addWidget(card)
 
         self.items_layout.addStretch()
+        self.place()
 
     def _add_empty_state(self, title: str, message: str):
         empty = QWidget(self.items_host)

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from ..models.checklist import Checklist
 from ..models.task import Task
 from .base import BaseRepository
-from .project import accessible_project_ids
+from .project import accessible_project_ids, active_project_ids
 
 
 class ChecklistRepository(BaseRepository[Checklist]):
@@ -20,7 +20,7 @@ class ChecklistRepository(BaseRepository[Checklist]):
             select(Checklist)
             .join(Task, Checklist.task_id == Task.id)
             .where(
-                Task.project_id.in_(accessible_project_ids(user_id)),
+                Task.project_id.in_(active_project_ids(user_id)),
                 Task.deleted_at.is_(None),
             )
         )
@@ -59,7 +59,7 @@ class ChecklistRepository(BaseRepository[Checklist]):
             select(Checklist)
             .join(Task, Checklist.task_id == Task.id)
             .where(
-                Task.project_id.in_(accessible_project_ids(user_id)),
+                Task.project_id.in_(active_project_ids(user_id)),
                 Task.deleted_at.is_(None),
                 Checklist.title.ilike(f"%{query}%"),
             )

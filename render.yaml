@@ -1,0 +1,65 @@
+databases:
+  - name: planner-postgres
+    plan: free
+    region: oregon
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+services:
+  - type: web
+    name: ani1on-planner-api
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /health/db
+    envVars:
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: planner-postgres
+          property: connectionString
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: planner-postgres
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: planner-postgres
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: planner-postgres
+          property: password
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: planner-postgres
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: planner-postgres
+          property: port
+      - key: APP_NAME
+        value: "Task Planner"
+      - key: APP_ENV
+        value: "production"
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_HOST
+        value: "0.0.0.0"
+      - key: APP_PORT
+        value: "10000"
+      - key: JWT_ALGORITHM
+        value: "HS256"
+      - key: JWT_ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: JWT_REFRESH_TOKEN_EXPIRE_DAYS
+        value: "7"
+      - key: CORS_ORIGINS
+        value: ""
+      - key: LOG_LEVEL
+        value: "INFO"
+      - key: REMINDERS_WORKER_ENABLED
+        value: "true"
+      - key: REMINDERS_WORKER_INTERVAL_SECONDS
+        value: "15"

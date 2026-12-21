@@ -24,7 +24,7 @@ class AuthCard(QFrame):
         layout.setContentsMargins(32, 32, 32, 32)
         layout.setSpacing(6)
 
-        logo = QLabel("TP")
+        logo = QLabel("✓")
         logo.setObjectName("AuthLogo")
         logo.setFixedSize(48, 48)
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -38,7 +38,11 @@ class AuthCard(QFrame):
         subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         subtitle_label.setWordWrap(True)
 
+        brand = QLabel("Task Planner")
+        brand.setObjectName("Logo")
+        brand.setAlignment(Qt.AlignCenter)
         layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(brand)
         layout.addSpacing(12)
         layout.addWidget(title_label)
 

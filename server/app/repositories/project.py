@@ -24,6 +24,20 @@ def accessible_project_ids(user_id: int) -> Select:
     )
 
 
+def active_project_ids(user_id: int) -> Select:
+    return accessible_project_ids(user_id).where(Project.status == "active")
+
+
+def outside_archive(project_id, task_id):
+    """Личные записи без проекта остаются видимыми. Задача может быть единственной связью."""
+    archived = select(Project.id).where(Project.status == "archived")
+    archived_tasks = select(Task.id).where(Task.project_id.in_(archived))
+    visible_task = or_(task_id.is_(None), task_id.not_in(archived_tasks))
+    if project_id is None:
+        return visible_task
+    return or_(project_id.is_(None), project_id.not_in(archived)) & visible_task
+
+
 class ProjectRepository(BaseRepository[Project]):
     def __init__(self, db: Session) -> None:
         super().__init__(db, Project)
@@ -67,7 +81,7 @@ class ProjectRepository(BaseRepository[Project]):
         statement = (
             select(Project)
             .where(
-                Project.id.in_(accessible_project_ids(user_id)),
+                Project.id.in_(active_project_ids(user_id)),
                 or_(
                     Project.name.ilike(pattern),
                     Project.description.ilike(pattern),

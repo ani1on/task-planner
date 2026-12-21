@@ -324,7 +324,13 @@ def _flag(painter, size):
     painter.drawPath(path)
 
 
+def _check(painter,size):
+    painter.drawLine(QPointF(size*.16,size*.5),QPointF(size*.42,size*.75))
+    painter.drawLine(QPointF(size*.42,size*.75),QPointF(size*.85,size*.22))
+
+
 _DRAWERS = {
+    "check": _check,
     "star": _star,
     "heart": _heart,
     "code": _code,

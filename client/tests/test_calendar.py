@@ -4,7 +4,6 @@ from datetime import date, datetime, timedelta
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import pytest
 from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import QApplication, QDialog, QPushButton
 
@@ -14,11 +13,6 @@ from client.api.models import Event, Project, Task
 from client.ui.dialogs.task import TaskDialog
 from client.ui.dialogs.task_detail import RecurrenceSection
 from client.ui.pages.calendar_page import CalendarPage, _EventEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_task_dialog_rejects_deadline_before_start(qapp):
@@ -145,3 +139,41 @@ def test_calendar_event_editor_opens_without_shadowing_qt_event(qapp):
     editor = page.findChild(_EventEditor)
     assert editor is not None
     assert editor.title.text() == event.title
+
+
+def test_calendar_picker_applies_date_and_time(qapp):
+    from PySide6.QtCore import QDate, QTime, QTimer
+
+    from client.ui.components.dates import DateField
+
+    field = DateField(QDateTime(QDate(2028,1,31),QTime(8,15)))
+    assert not field.calendarPopup()
+
+    def apply():
+        dialog = QApplication.activeModalWidget()
+        dialog.shift(1)
+        dialog.days[dialog.first.daysTo(QDate(2028,2,29))].click()
+        dialog.time.setTime(QTime(14,30))
+        dialog.confirm.click()
+
+    QTimer.singleShot(0,apply)
+    assert field.open_calendar()
+    assert field.date() == QDate(2028,2,29)
+    assert field.time() == QTime(14,30)
+    QTimer.singleShot(0, lambda: QApplication.activeModalWidget().reject())
+    assert not field.open_calendar()
+    assert field.date() == QDate(2028,2,29)
+
+
+def test_optional_date_can_be_added_and_cleared(qapp):
+    from PySide6.QtCore import QTimer
+    dialog=TaskDialog([Project(1,"Test")])
+    pick = dialog.due_field.findChild(QPushButton)
+    assert not dialog.due_check.isChecked()
+    QTimer.singleShot(0,lambda:QApplication.activeModalWidget().accept())
+    pick.click()
+    assert dialog.due_check.isChecked()
+    assert not dialog.due_edit.isHidden()
+    dialog.due_check.click()
+    assert dialog.due_edit.isHidden()
+    assert not pick.isHidden()

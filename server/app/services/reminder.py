@@ -66,6 +66,7 @@ class ReminderService:
             )
 
         project_id = None
+        linked_task_id = data.task_id
 
         if data.task_id is not None:
             task = self.tasks.get_for_user(data.task_id, user_id)
@@ -89,6 +90,9 @@ class ReminderService:
                     code="event_not_found",
                 )
 
+            project_id = project_id or event.project_id
+            linked_task_id = linked_task_id or event.task_id
+
         reminder = Reminder(
             user_id=user_id,
             task_id=data.task_id,
@@ -106,7 +110,7 @@ class ReminderService:
             entity_type="reminder",
             entity_id=reminder.id,
             project_id=project_id,
-            task_id=data.task_id,
+            task_id=linked_task_id,
             new_values={
                 "remind_at": reminder.remind_at,
                 "channel": reminder.channel,
@@ -143,12 +147,16 @@ class ReminderService:
         due = self.reminders.list_pending(before=current, user_id=user_id)
 
         for reminder in due:
+            event = (
+                self.events.get_by_id(reminder.event_id) if reminder.event_id else None
+            )
             self.notifications.notify(
                 user_id=reminder.user_id,
                 type="reminder",
                 title="Напоминание",
-                message=self._message(reminder),
-                task_id=reminder.task_id,
+                message=self._message(reminder, event),
+                task_id=reminder.task_id or (event.task_id if event else None),
+                project_id=event.project_id if event else None,
             )
 
             reminder.status = "sent"
@@ -170,17 +178,14 @@ class ReminderService:
 
         return len(due)
 
-    def _message(self, reminder: Reminder) -> str:
+    def _message(self, reminder: Reminder, event) -> str:
         if reminder.task_id is not None:
             task = self.tasks.get_by_id(reminder.task_id)
 
             if task is not None:
                 return f"Задача: {task.title}"
 
-        if reminder.event_id is not None:
-            event = self.events.get_by_id(reminder.event_id)
-
-            if event is not None:
-                return f"Событие: {event.title}"
+        if event is not None:
+            return f"Событие: {event.title}"
 
         return "Напоминание"

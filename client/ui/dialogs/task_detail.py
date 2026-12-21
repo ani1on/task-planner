@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from PySide6.QtCore import QDateTime, QLocale, Qt, Signal
+from PySide6.QtCore import QDateTime, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateTimeEdit,
@@ -47,6 +47,7 @@ from client.ui.components import (
     TextInput,
 )
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 
 from .recurrence import FREQUENCIES
 from .reminders import ReminderManagerPanel
@@ -161,7 +162,7 @@ class SubtasksSection(_Section):
             return
 
         done = sum(1 for subtask in subtasks if subtask.is_done)
-        self.has_subtasks = bool(subtasks)
+        self.has_subtasks = done < len(subtasks)
         self.subtasks_changed.emit(self.has_subtasks)
         self.progress_label.setText(f"Выполнено {done} из {len(subtasks)}")
 
@@ -884,11 +885,7 @@ class RecurrenceSection(_Section):
 
     @staticmethod
     def _date_edit(value: datetime) -> QDateTimeEdit:
-        edit = QDateTimeEdit(QDateTime(value))
-        edit.setCalendarPopup(True)
-        edit.setDisplayFormat("dd.MM.yyyy HH:mm")
-        edit.setLocale(QLocale("ru_RU"))
-        edit.calendarWidget().setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+        edit = DateField(QDateTime(value))
         return edit
 
     def _update_visibility(self):

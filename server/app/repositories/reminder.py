@@ -1,10 +1,21 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from ..models.event import Event
 from ..models.reminder import Reminder
 from .base import BaseRepository
+from .project import outside_archive
+
+
+def visible_reminder():
+    visible_events = select(Event.id).where(
+        outside_archive(Event.project_id, Event.task_id)
+    )
+    return or_(
+        Reminder.event_id.is_(None), Reminder.event_id.in_(visible_events)
+    ) & outside_archive(None, Reminder.task_id)
 
 
 class ReminderRepository(BaseRepository[Reminder]):
@@ -18,7 +29,9 @@ class ReminderRepository(BaseRepository[Reminder]):
         task_id: int | None = None,
         event_id: int | None = None,
     ) -> list[Reminder]:
-        statement = select(Reminder).where(Reminder.user_id == user_id)
+        statement = select(Reminder).where(
+            visible_reminder(), Reminder.user_id == user_id
+        )
 
         if status is not None:
             statement = statement.where(Reminder.status == status)
@@ -51,6 +64,7 @@ class ReminderRepository(BaseRepository[Reminder]):
         user_id: int | None = None,
     ) -> list[Reminder]:
         statement = select(Reminder).where(
+            visible_reminder(),
             Reminder.status == "pending",
         )
 

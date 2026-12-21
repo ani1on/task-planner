@@ -7,4 +7,4 @@ COPY alembic.ini .
 COPY alembic/ alembic/
 COPY server/ server/
 USER 10001:10001
-CMD ["sh", "-ec", "python -m alembic upgrade head && exec python -m uvicorn server.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
+CMD ["sh", "-ec", "python -m alembic upgrade head && exec python -m uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]

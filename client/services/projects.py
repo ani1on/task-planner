@@ -13,7 +13,7 @@ class ProjectService:
     def __init__(self, api: ApiClient):
         self.api = api
 
-    def list(self, status: str | None = None) -> list[Project]:
+    def list(self, status: str | None = "active") -> list[Project]:
         params: dict[str, Any] = {}
 
         if status:
@@ -103,6 +103,7 @@ class ProjectService:
         """Проекты вместе с участниками (для карточек)."""
         result: list[tuple[Project, list[Member]]] = []
 
+        # В управлении проектами оставляем доступ к архиву и восстановлению.
         for project in self.list(status):
             try:
                 members = self.members(project.id)

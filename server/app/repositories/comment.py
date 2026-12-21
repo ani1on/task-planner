@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from ..models.comment import Comment
 from ..models.task import Task
 from .base import BaseRepository
-from .project import accessible_project_ids
+from .project import accessible_project_ids, active_project_ids
 
 
 class CommentRepository(BaseRepository[Comment]):
@@ -20,7 +20,7 @@ class CommentRepository(BaseRepository[Comment]):
             select(Comment)
             .join(Task, Comment.task_id == Task.id)
             .where(
-                Task.project_id.in_(accessible_project_ids(user_id)),
+                Task.project_id.in_(active_project_ids(user_id)),
                 Task.deleted_at.is_(None),
                 Comment.deleted_at.is_(None),
             )

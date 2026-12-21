@@ -3,8 +3,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import pytest
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from client.api.client import ApiClient
 from client.api.models import Project, Task
@@ -15,11 +14,6 @@ from client.ui.pages.dashboard_page import DashboardPage
 from client.ui.pages.notes_page import NotesPage
 from client.ui.pages.projects_page import ProjectsPage
 from client.ui.pages.tasks_page import TasksPage
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _api():
@@ -75,7 +69,8 @@ def _tasks():
             "title": title,
             "project_id": project_id,
             "project": next(
-                project["name"] for project in _projects()
+                project["name"]
+                for project in _projects()
                 if project["id"] == project_id
             ),
             "description": "",
@@ -88,27 +83,28 @@ def _tasks():
             "done": status == "done",
             "has_subtasks": False,
         }
-        for task_id, (title, project_id, status, priority, tags)
-        in enumerate(tasks, start=1)
+        for task_id, (title, project_id, status, priority, tags) in enumerate(
+            tasks, start=1
+        )
     ]
 
 
 def test_tasks_page_filters_project_and_shows_all(qapp):
     page = TasksPage(api=_api())
-    page._set_tasks({
-        "views": _tasks(),
-        "models": {},
-        "projects": _projects(),
-    })
+    page._set_tasks(
+        {
+            "views": _tasks(),
+            "models": {},
+            "projects": _projects(),
+        }
+    )
     assert {task["id"] for task in page.all_tasks} == {1, 2, 3, 4, 5}
 
     page.project_combo.setCurrentIndex(page.project_combo.findData(2))
     assert {card.task["id"] for card in page._task_cards.values()} == {4}
 
     page.project_combo.setCurrentIndex(0)
-    assert {card.task["id"] for card in page._task_cards.values()} == {
-        1, 2, 3, 4, 5
-    }
+    assert {card.task["id"] for card in page._task_cards.values()} == {1, 2, 3, 4, 5}
 
 
 def test_dashboard_task_cards_cannot_be_edited(qapp):
@@ -127,11 +123,13 @@ def test_dashboard_task_cards_cannot_be_edited(qapp):
 
 def test_tasks_page_searches_and_filters_by_tag(qapp):
     page = TasksPage(api=_api())
-    page._set_tasks({
-        "views": _tasks(),
-        "models": {},
-        "projects": _projects(),
-    })
+    page._set_tasks(
+        {
+            "views": _tasks(),
+            "models": {},
+            "projects": _projects(),
+        }
+    )
 
     page.tag_combo.setCurrentIndex(page.tag_combo.findData("ui"))
     assert set(page._task_cards) == {1}
@@ -150,26 +148,32 @@ def test_projects_page_searches_by_name_and_description(qapp):
 
 
 def test_project_card_direct_status_selection(qapp):
-    card = ProjectCard({
-        "id": 1,
-        "name": "Проект",
-        "status": "active",
-    })
+    card = ProjectCard(
+        {
+            "id": 1,
+            "name": "Проект",
+            "status": "active",
+        }
+    )
 
     archived = card.status_combo.item(card.status_combo.findData("archived"))
     assert archived.text() == "В архиве"
     archived.click()
     assert card.status_combo.currentData() == "archived"
-    assert not any("прогресс" in b.text().casefold() for b in card.findChildren(QPushButton))
+    assert not any(
+        "прогресс" in b.text().casefold() for b in card.findChildren(QPushButton)
+    )
 
 
 def test_task_with_subtasks_cannot_be_completed(qapp):
-    card = TaskCard({
-        "id": 1,
-        "title": "Родительская задача",
-        "status": "todo",
-        "has_subtasks": True,
-    })
+    card = TaskCard(
+        {
+            "id": 1,
+            "title": "Родительская задача",
+            "status": "todo",
+            "has_subtasks": True,
+        }
+    )
 
     assert not card.checkbox.isEnabled()
     done_index = card.editor.status.findData("done")
@@ -205,25 +209,27 @@ def test_tasks_page_excludes_subtasks_and_marks_their_parent(qapp):
 def test_notes_page_filters_project_and_shows_all(qapp):
     page = NotesPage(api=_api())
     project_data = _projects()
-    page._set_data({
-        "notes": [
-            {
-                "id": note_id,
-                "title": f"Заметка {note_id}",
-                "content": "Содержание",
-                "preview": "Содержание",
-                "project": "Документация" if note_id == 2 else "Task Planner",
-                "project_id": 2 if note_id == 2 else 1,
-                "task_id": None,
-                "task": None,
-                "updated": "",
-                "is_pinned": False,
-            }
-            for note_id in range(1, 5)
-        ],
-        "projects": project_data,
-        "tasks": [],
-    })
+    page._set_data(
+        {
+            "notes": [
+                {
+                    "id": note_id,
+                    "title": f"Заметка {note_id}",
+                    "content": "Содержание",
+                    "preview": "Содержание",
+                    "project": "Документация" if note_id == 2 else "Task Planner",
+                    "project_id": 2 if note_id == 2 else 1,
+                    "task_id": None,
+                    "task": None,
+                    "updated": "",
+                    "is_pinned": False,
+                }
+                for note_id in range(1, 5)
+            ],
+            "projects": project_data,
+            "tasks": [],
+        }
+    )
     assert set(page._note_cards) == {1, 2, 3, 4}
 
     page.project_combo.setCurrentIndex(page.project_combo.findData(2))
@@ -308,13 +314,12 @@ def test_local_preferences_and_photo(qapp, tmp_path, monkeypatch):
     img.fill(0x567890)
     assert img.save(photo)
     monkeypatch.setattr(
-        settings_page.QFileDialog, "getOpenFileName", lambda *_: (photo, "")
+        "PySide6.QtWidgets.QFileDialog.getOpenFileName", lambda *_: (photo, "")
     )
     user = {"id": 123, "nick_name": "Anna"}
     page = settings_page.SettingsPage(user)
     page._choose_photo()
-    page.accent_combo.setCurrentIndex(1)
-    page.accent_combo.activated.emit(1)
+    page.accent_combo.item(page.accent_combo.findData("ocean")).click()
     page.start_combo.setCurrentIndex(2)
     page.start_combo.activated.emit(2)
     page.local.sync()
@@ -349,9 +354,68 @@ def test_task_shortcuts_and_priority(qapp):
 
     from client.ui.dialogs.task import TaskDialog
 
-    dialog = TaskDialog([Project(1,"Тест")])
+    dialog = TaskDialog([Project(1, "Тест")])
     dialog.priority_combo.item(2).click()
     assert dialog.priority_combo.currentData() == "high"
     dialog.quick_due(1)
     assert dialog.due_check.isChecked()
     assert dialog.due_edit.date() == QDate.currentDate().addDays(1)
+
+
+def test_password_validation_and_retry(qapp):
+    from client.api.errors import ApiError
+    from client.ui.dialogs.password import PasswordDialog
+
+    calls = []
+
+    def save(old, new):
+        calls.append((old, new))
+        if old == "wrong":
+            raise ApiError("error", 400, {"code": "invalid_current_password"})
+
+    dialog = PasswordDialog(save=save)
+    dialog.current_field.field.setText("wrong")
+    dialog.new_field.field.setText("new-password")
+    dialog.confirm_field.field.setText("mismatch")
+    dialog.accept()
+    assert not calls and dialog.confirm_field.error.text()
+    dialog.confirm_field.field.setText("new-password")
+    dialog.accept()
+    assert not dialog.result() and dialog.current_field.error.text()
+    dialog.current_field.field.setText("old-password")
+    dialog.accept()
+    assert dialog.result() and calls[-1] == ("old-password", "new-password")
+
+
+def test_profile_validation_and_retry(qapp):
+    from client.api.errors import ApiError
+    from client.ui.dialogs.profile import ProfileDialog
+
+    calls = []
+
+    def save(nick_name):
+        calls.append(nick_name)
+        if nick_name == "taken":
+            raise ApiError("duplicate", 409)
+
+    dialog = ProfileDialog(save=save)
+    dialog.accept()
+    assert not calls
+    dialog.nick_name_field.field.setText("taken")
+    dialog.accept()
+    assert not dialog.result() and dialog.nick_name_field.error.text()
+    dialog.nick_name_field.field.setText("  Free  ")
+    dialog.accept()
+    assert dialog.result() and calls == ["taken", "Free"]
+
+
+def test_project_archive_tab(qapp):
+    projects = _projects()
+    projects[0]["status"] = "archived"
+    page = ProjectsPage(api=_api())
+    page._render({"views": projects, "models": {}})
+    assert set(page._project_cards) == {2, 3}
+    page.archive_button.click()
+    assert set(page._project_cards) == {1}
+    page.active_button.click()
+    assert set(page._project_cards) == {2, 3}

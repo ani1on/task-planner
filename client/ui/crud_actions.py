@@ -48,7 +48,7 @@ class TaskActionsMixin(_ActionsMixin):
             and card.task.get("status") != STATUS_DONE
         ):
             card.show_edit_error(
-                "Нельзя завершить задачу, пока у неё есть подзадачи"
+                "Нельзя завершить задачу, пока есть незавершённые подзадачи"
             )
             return
 
@@ -140,7 +140,22 @@ class TaskActionsMixin(_ActionsMixin):
             panel = SubtasksSection(self.task_service, task_id, card)
             if panel.has_subtasks is not None:
                 card.set_has_subtasks(panel.has_subtasks)
-            panel.subtasks_changed.connect(card.set_has_subtasks)
+
+            def sync_parent(blocked):
+                card.set_has_subtasks(blocked)
+                try:
+                    current = self.task_service.get(task_id)
+                except Exception as error:
+                    panel.show_error(error)
+                    return
+                card.set_done(current.is_done)
+                card.task["status"] = current.status
+                card.editor.status.setCurrentIndex(
+                    card.editor.status.findData(current.status)
+                )
+                card.editor._original_status = current.status
+
+            panel.subtasks_changed.connect(sync_parent)
         elif panel_key == "comments":
             members = []
             project_id = int(card.task.get("project_id") or 0)

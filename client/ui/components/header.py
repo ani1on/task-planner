@@ -3,7 +3,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMenu,
     QPushButton,
 )
 
@@ -45,19 +44,31 @@ class Header(QFrame):
 
         self.avatar = Avatar("", size=36)
         self.avatar.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.avatar.mousePressEvent = lambda event: self._show_avatar_menu()
-
-        self.avatar_menu = QMenu(self)
-
+        self.avatar.mousePressEvent = lambda event: self.profile_requested.emit()
+        self.avatar.setToolTip("Открыть профиль")
+        self.person = QPushButton()
+        self.person.setObjectName("ProfileName")
+        self.person.setCursor(Qt.PointingHandCursor)
+        self.person.clicked.connect(self.profile_requested.emit)
+        logo = QLabel("✓")
+        logo.setObjectName("LogoMark")
+        logo.setAlignment(Qt.AlignCenter)
+        logo.setFixedSize(34, 34)
+        brand = QLabel("Task Planner")
+        brand.setObjectName("Logo")
+        layout.addWidget(logo)
+        layout.addWidget(brand)
+        layout.addSpacing(14)
         self.location = QLabel()
         self.location.setProperty("role", "card-title")
         self.jump = QPushButton("Быстрый переход    Ctrl+K")
         self.jump.setIcon(make_icon("search"))
-        self.jump.setProperty("variant", "secondary")
+        self.jump.setObjectName("Jump")
         self.jump.setCursor(Qt.PointingHandCursor)
-        layout.addWidget(self.jump)
         layout.addWidget(self.location)
         layout.addStretch()
+        layout.addWidget(self.jump)
+        layout.addSpacing(8)
         self.connection = QLabel("Подключение…")
         self.connection.setObjectName("SyncState")
         self.connection.setProperty("role", "muted")
@@ -65,6 +76,7 @@ class Header(QFrame):
         layout.addWidget(notifications)
         layout.addWidget(self.unread_badge)
         layout.addWidget(self.avatar)
+        layout.addWidget(self.person)
 
         self.set_user(user)
 
@@ -73,22 +85,11 @@ class Header(QFrame):
         self.avatar.set_name(user.get("nick_name") or "Гость")
         self._user = user
 
-        self.avatar_menu.clear()
         name = user.get("nick_name") or "Гость"
-        email = user.get("email") or ""
-
-        info = self.avatar_menu.addAction(f"{name}\n{email}".strip())
-        info.setEnabled(False)
-        self.avatar_menu.addSeparator()
-
-        settings_action = self.avatar_menu.addAction("Настройки")
-        settings_action.triggered.connect(self.profile_requested.emit)
-
-        logout_action = self.avatar_menu.addAction("Выйти")
-        logout_action.triggered.connect(self.logout_requested.emit)
-
-    def _show_avatar_menu(self):
-        self.avatar_menu.exec(self.avatar.mapToGlobal(self.avatar.rect().bottomLeft()))
+        self.person.setText(
+            self.person.fontMetrics().elidedText(name, Qt.ElideRight, 110)
+        )
+        self.person.setToolTip("Профиль и настройки")
 
     def set_unread_count(self, count: int):
         count = max(0, int(count or 0))

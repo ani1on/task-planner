@@ -55,13 +55,10 @@ class MainWindow(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        self.sidebar = Sidebar(user)
+        self.sidebar = Sidebar()
         self.sidebar.navigate.connect(self.navigate_to)
         self.sidebar.theme_toggled.connect(self.toggle_theme)
-        self.sidebar.logout_requested.connect(self.logout)
         self.sidebar.set_theme(self.theme_manager.current_theme)
-
-        root.addWidget(self.sidebar)
 
         right = QVBoxLayout()
         right.setContentsMargins(0, 0, 0, 0)
@@ -107,7 +104,7 @@ class MainWindow(QWidget):
             self.stack.addWidget(page)
 
         right.addWidget(self.header)
-        right.addWidget(self.notifications_panel)
+        right.addWidget(self.sidebar)
         self.notifications_panel.hide()
         right.addWidget(self.stack, 1)
 
@@ -154,6 +151,14 @@ class MainWindow(QWidget):
                 self.open_notifications()
         dialog.deleteLater()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if (
+            hasattr(self, "notifications_panel")
+            and self.notifications_panel.isVisible()
+        ):
+            self.notifications_panel.place()
+
     def open_notifications(self):
         self.notifications_panel.setVisible(self.notifications_panel.isHidden())
         if self.notifications_panel.isVisible():
@@ -179,7 +184,7 @@ class MainWindow(QWidget):
 
     def on_realtime_event(self, event: dict):
         event_type = event.get("type") or event.get("event") or event.get("action")
-        if event_type == "NOTIFICATION_CREATED":
+        if event_type in ("NOTIFICATION_CREATED", "PROJECT_UPDATED", "PROJECT_DELETED"):
             self.refresh_notifications()
         if event_type and event_type.isupper():
             self.reload_timer.start(350)
@@ -196,6 +201,9 @@ class MainWindow(QWidget):
             for card in page._task_cards.values()
         ):
             return
+        if page is self.pages["kanban"] and page.pending:
+            self.reload_timer.start(350)
+            return
         if page is not self.pages["settings"]:
             page.reload()
 
@@ -210,6 +218,7 @@ class MainWindow(QWidget):
         self._reconnecting = not connected
 
     def navigate_to(self, key: str):
+        self.notifications_panel.hide()
         page = self.pages.get(key)
         if page is None:
             return
@@ -227,12 +236,10 @@ class MainWindow(QWidget):
     def refresh_user(self):
         user = self.auth_service.user
 
-        self.sidebar.set_user(user)
         self.header.set_user(user)
         settings = self.pages["settings"]
         settings.set_user(user)
-        for avatar in (self.header.avatar, self.sidebar.avatar):
-            avatar.set_photo(settings.local.value("photo"))
+        self.header.avatar.set_photo(settings.local.value("photo"))
 
         user_id = (user or {}).get("id")
 

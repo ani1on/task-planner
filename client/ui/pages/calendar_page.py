@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMenu,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -26,11 +25,13 @@ from client.services.reminders import ReminderService
 from client.services.tasks import TaskService
 from client.ui.components import PrimaryButton, SecondaryButton
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 from client.ui.crud_actions import TaskActionsMixin
 from client.ui.dialogs import ConfirmDialog, EventDialog
 from client.ui.dialogs.reminders import ReminderManagerPanel
 from client.ui.dialogs.task_detail import RecurrenceSection
 from client.ui.error_handler import error_message
+from client.ui.icons import make_icon
 
 from .base_page import BasePage
 
@@ -139,9 +140,7 @@ class _EventEditor(QFrame):
 
     @staticmethod
     def _date_edit(value: datetime) -> QDateTimeEdit:
-        edit = QDateTimeEdit(QDateTime(value))
-        edit.setCalendarPopup(True)
-        edit.setDisplayFormat("dd.MM.yyyy HH:mm")
+        edit = DateField(QDateTime(value))
         return edit
 
     def save(self):
@@ -571,11 +570,14 @@ class CalendarPage(TaskActionsMixin, BasePage):
         add_button.setToolTip(
             f"Добавить задачу на {day:02d}.{self.month:02d}.{self.year}"
         )
-        add_button.clicked.connect(
-            lambda _checked=False, selected_day=day: self._show_add_menu(
-                add_button, selected_day
-            )
-        )
+        event_button = QPushButton()
+        event_button.setIcon(make_icon("calendar", "#7693ac", 16))
+        event_button.setFixedSize(26, 26)
+        event_button.setCursor(Qt.PointingHandCursor)
+        event_button.setToolTip("Добавить событие")
+        event_button.clicked.connect(lambda _, d=day: self._create_event_for_day(date(self.year,self.month,d)))
+        header.addWidget(event_button)
+        add_button.clicked.connect(lambda _, d=day: self._create_task_for_day(d))
         header.addWidget(add_button)
 
         layout.addLayout(header)
@@ -627,13 +629,3 @@ class CalendarPage(TaskActionsMixin, BasePage):
 
         layout.addStretch()
         return cell
-
-    def _show_add_menu(self, button: QPushButton, day: int):
-        menu = QMenu(button)
-        add_task = menu.addAction("Добавить задачу")
-        add_event = menu.addAction("Добавить событие")
-        selected = menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
-        if selected is add_task:
-            self._create_task_for_day(day)
-        elif selected is add_event:
-            self._create_event_for_day(date(self.year, self.month, day))

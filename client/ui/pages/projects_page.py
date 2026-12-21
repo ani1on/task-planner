@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QLineEdit
+from PySide6.QtWidgets import QButtonGroup, QGridLayout, QLineEdit, QPushButton
 
 from client.api.client import ApiClient
 from client.api.mapper import project_view
@@ -36,6 +36,17 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
         self._pending_project_id: int | None = None
         self._projects_loaded = False
 
+        self.filters = QButtonGroup(self)
+        self.active_button = QPushButton("Активные")
+        self.archive_button = QPushButton("Архив")
+        for button in (self.active_button, self.archive_button):
+            button.setProperty("chip", "true")
+            button.setCheckable(True)
+            self.filters.addButton(button)
+            self.add_action(button)
+        self.active_button.setChecked(True)
+        self.filters.buttonClicked.connect(self._render_filtered)
+
         self.search_input = QLineEdit()
         self.search_input.setObjectName("SearchInput")
         self.search_input.setPlaceholderText("Поиск проектов")
@@ -45,9 +56,7 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
             make_icon("search"),
             QLineEdit.ActionPosition.LeadingPosition,
         )
-        self.search_input.textChanged.connect(
-            lambda _text: self._render_filtered()
-        )
+        self.search_input.textChanged.connect(lambda _text: self._render_filtered())
         self.add_action(self.search_input)
 
         create_button = PrimaryButton("Новый проект", "plus")
@@ -69,9 +78,7 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
         pairs = self.project_service.list_with_members()
 
         return {
-            "views": [
-                project_view(project, members) for project, members in pairs
-            ],
+            "views": [project_view(project, members) for project, members in pairs],
             "models": {project.id: project for project, _ in pairs},
         }
 
@@ -92,11 +99,16 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
         self.clear_content()
         self._project_cards = {}
         query = self.search_input.text().strip().casefold()
+        archive = self.archive_button.isChecked()
+        count = sum(item.get("status") == "archived" for item in self._project_views)
+        self.archive_button.setText(f"Архив · {count}")
         visible_projects = [
             project
             for project in self._project_views
+            if (project.get("status") == "archived") == archive
             if not query
-            or query in " ".join(
+            or query
+            in " ".join(
                 [
                     str(project.get("name") or ""),
                     str(project.get("description") or ""),
@@ -109,6 +121,8 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
             message = (
                 "Проектов по запросу не найдено"
                 if query
+                else "Архив пуст"
+                if archive
                 else "Проектов пока нет"
             )
             self.content_layout.addWidget(EmptyState(message))
@@ -180,16 +194,22 @@ class ProjectsPage(ProjectActionsMixin, BasePage):
         )
 
     def _project_saved(self, project: Project):
-        card = self._project_cards.get(project.id)
-        if card is not None:
-            card.update_project({
-                "name": project.name,
-                "description": project.description,
-                "color": project.color,
-                "icon": project.icon,
-                "status": project.status,
-            })
+        previous = self._project_models.get(project.id)
         self._project_models[project.id] = project
+        fields = {
+            "name": project.name,
+            "description": project.description,
+            "color": project.color,
+            "icon": project.icon,
+            "status": project.status,
+        }
+        for item in self._project_views:
+            if item["id"] == project.id:
+                item.update(fields)
+        if previous and previous.status != project.status:
+            self._render_filtered()
+        elif card := self._project_cards.get(project.id):
+            card.update_project(fields)
 
     def _focus_project(self):
         if self._pending_project_id is None or not self._projects_loaded:

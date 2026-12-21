@@ -25,7 +25,7 @@ class SearchDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setObjectName("SearchDialog")
-        self.resize(450, 420)
+        self.resize(500, 450)
         root = QVBoxLayout(self)
         root.setContentsMargins(22, 20, 22, 18)
         root.setSpacing(12)
@@ -34,17 +34,42 @@ class SearchDialog(QDialog):
         root.addWidget(heading)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Начните вводить название…")
+        self.search.setPlaceholderText("Поиск по названию")
         self.search.addAction(make_icon("search"), QLineEdit.LeadingPosition)
         root.addWidget(self.search)
         self.results = QListWidget()
         self.results.setObjectName("Results")
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tiles = (
+            title in ("Проект", "Исполнитель", "Тег", "Задача") and len(labels) <= 12
+        )
+        if self.tiles:
+            self.results.setObjectName("Tiles")
+            self.results.setViewMode(QListWidget.IconMode)
+            self.results.setMovement(QListWidget.Static)
+            self.results.setResizeMode(QListWidget.Adjust)
+            self.results.setGridSize(QSize(215, 92))
+            self.results.setIconSize(QSize(28, 28))
+            self.results.setWordWrap(True)
         for i, label in enumerate(labels):
             item = QListWidgetItem(label)
             item.setToolTip(label)
-            if i == selected:
-                item.setIcon(make_icon("star", "#8b83e9"))
+            key = {
+                "Проект": "folder",
+                "Исполнитель": "grid",
+                "Тег": "flag",
+                "Задача": "list",
+            }.get(title, "list")
+            size = 28 if self.tiles else 18
+            item.setIcon(
+                make_icon(
+                    "check" if i == selected else key,
+                    "#119881" if i == selected else "#8098aa",
+                    size,
+                )
+            )
+            if self.tiles:
+                item.setSizeHint(QSize(205, 84))
             self.results.addItem(item)
         root.addWidget(self.results, 1)
         self.hint = QLabel()
@@ -62,6 +87,7 @@ class SearchDialog(QDialog):
         if selected >= 0:
             self.results.setCurrentRow(selected)
         self.search.setFocus()
+        self.results.setSpacing(2)
 
     def filter(self, text):
         words = text.casefold().split()
@@ -110,7 +136,14 @@ class Choice(QWidget):
         self.search = search
         if search:
             self.trigger = QPushButton("Выбрать…")
-            self.trigger.setIcon(make_icon("search"))
+            icon = {
+                "Проект": "folder",
+                "Исполнитель": "grid",
+                "Тег": "flag",
+                "Задача": "list",
+            }.get(search, "search")
+            self.trigger.setIcon(make_icon(icon, "#7693a2", 18))
+            self.trigger.setObjectName("Lookup")
             self.trigger.setProperty("choice", "true")
             self.trigger.setAccessibleName(search)
             self.trigger.setCursor(Qt.PointingHandCursor)
@@ -120,6 +153,15 @@ class Choice(QWidget):
             self.trigger.clicked.connect(self.open_search)
             self.grid.addWidget(self.trigger, 0, 0)
             self.setFocusProxy(self.trigger)
+            self.reset_button = QPushButton("×")
+            self.reset_button.setObjectName("ClearChoice")
+            self.reset_button.setCursor(Qt.PointingHandCursor)
+            self.reset_button.setFixedSize(28, 30)
+            self.reset_button.setAutoDefault(False)
+            self.reset_button.setToolTip("Очистить выбор")
+            self.reset_button.clicked.connect(lambda: self._activate(0))
+            self.grid.addWidget(self.reset_button, 0, 1)
+            self.reset_button.hide()
 
     def open_search(self):
         if not self.options:
@@ -148,6 +190,12 @@ class Choice(QWidget):
             button.setCursor(Qt.PointingHandCursor)
             button.setAutoDefault(False)
             button.setProperty("choice", "true")
+            if self.mode == "text":
+                button.setMinimumWidth(
+                    button.fontMetrics().horizontalAdvance(label)
+                    + 22
+                    + (20 if not icon.isNull() else 0)
+                )
             if self.mode == "color":
                 button.setText("")
                 button.setStyleSheet(
@@ -205,6 +253,7 @@ class Choice(QWidget):
         changed = index != self.index
         self.index = index
         if self.search:
+            self.reset_button.setVisible(index > 0 and self.options[0][1] is None)
             self.trigger.setToolTip(f"{self.search} · {self.currentText()}")
             self._caption()
         elif index >= 0:
@@ -225,6 +274,8 @@ class Choice(QWidget):
         text = self.currentText() or "Выбрать…"
         self.trigger.setText(
             self.trigger.fontMetrics().elidedText(
-                text, Qt.ElideRight, max(80, self.width() - 44)
+                text,
+                Qt.ElideRight,
+                max(65, self.width() - (44 if self.reset_button.isHidden() else 78)),
             )
         )

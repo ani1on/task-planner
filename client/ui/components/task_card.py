@@ -1,7 +1,8 @@
-from PySide6.QtCore import QDateTime, Qt, Signal
+from PySide6.QtCore import QDateTime, QMimeData, Qt, Signal
+from PySide6.QtGui import QDrag
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
-    QDateTimeEdit,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -23,6 +24,7 @@ from client.core.constants import (
     TASK_STATUSES,
 )
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 
 from .badge import Badge
 
@@ -84,9 +86,7 @@ class _TaskEditor(QFrame):
 
         due_row = QHBoxLayout()
         self.no_due = QCheckBox("Без дедлайна")
-        self.due_at = QDateTimeEdit(QDateTime.currentDateTime().addSecs(3600))
-        self.due_at.setCalendarPopup(True)
-        self.due_at.setDisplayFormat("dd.MM.yyyy HH:mm")
+        self.due_at = DateField(QDateTime.currentDateTime().addSecs(3600))
         due = parse_datetime(task.get("due_at"))
         self.no_due.setChecked(due is None)
         if due is not None:
@@ -98,10 +98,10 @@ class _TaskEditor(QFrame):
 
         actions = QHBoxLayout()
         save = QPushButton("Сохранить")
-        save.setProperty("variant","primary")
+        save.setProperty("variant", "primary")
         save.clicked.connect(self.save)
         delete = QPushButton("Удалить задачу")
-        delete.setProperty("variant","danger")
+        delete.setProperty("variant", "danger")
         delete.clicked.connect(lambda: self.delete_requested.emit())
         actions.addStretch()
         actions.addWidget(delete)
@@ -127,7 +127,7 @@ class _TaskEditor(QFrame):
             and self._original_status != STATUS_DONE
         ):
             self.show_validation_error(
-                "Нельзя завершить задачу, пока у неё есть подзадачи"
+                "Нельзя завершить задачу, пока есть незавершённые подзадачи"
             )
             return
         self.error_label.hide()
@@ -184,7 +184,7 @@ class TaskCard(QFrame):
         self.checkbox.setEnabled(not has_subtasks or bool(task.get("done")))
         if has_subtasks:
             self.checkbox.setToolTip(
-                "Нельзя завершить задачу, пока у неё есть подзадачи"
+                "Нельзя завершить задачу, пока есть незавершённые подзадачи"
             )
         self.checkbox.toggled.connect(self._on_toggled)
 
@@ -197,7 +197,7 @@ class TaskCard(QFrame):
 
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
-        title_row.addWidget(self.title_label,1)
+        title_row.addWidget(self.title_label, 1)
         self.tag_badges = self._tag_badges(task)
         for badge in self.tag_badges:
             title_row.addWidget(badge)
@@ -265,7 +265,7 @@ class TaskCard(QFrame):
             ("tags", "Теги"),
         ):
             button = QToolButton()
-            button.setProperty("panel","true")
+            button.setProperty("panel", "true")
             button.setText(label)
             button.setCheckable(True)
             button.setCursor(Qt.PointingHandCursor)
@@ -368,9 +368,7 @@ class TaskCard(QFrame):
         self.checkbox.blockSignals(True)
         self.checkbox.setChecked(self.task["done"])
         self.checkbox.blockSignals(False)
-        self.checkbox.setEnabled(
-            not self.task.get("has_subtasks") or self.task["done"]
-        )
+        self.checkbox.setEnabled(not self.task.get("has_subtasks") or self.task["done"])
         self._apply_done_style(self.task["done"])
         if self.due_label is not None:
             self.due_label.setText(self.task["due"])
@@ -386,9 +384,7 @@ class TaskCard(QFrame):
         if self.priority_label is not None:
             priority = fields.get("priority", "")
             self.priority_label.setText(PRIORITY_LABELS.get(priority, priority))
-            self.priority_label.set_variant(
-                PRIORITY_BADGES.get(priority, "neutral")
-            )
+            self.priority_label.set_variant(PRIORITY_BADGES.get(priority, "neutral"))
 
     def toggle_editor(self, _task_id: int | None = None):
         if not self._editing_enabled:
@@ -415,7 +411,7 @@ class TaskCard(QFrame):
         self.task["has_subtasks"] = has_subtasks
         if has_subtasks:
             self.checkbox.setToolTip(
-                "Нельзя завершить задачу, пока у неё есть подзадачи"
+                "Нельзя завершить задачу, пока есть незавершённые подзадачи"
             )
         else:
             self.checkbox.setToolTip("")
@@ -490,47 +486,68 @@ class KanbanCard(QFrame):
             due_label.setProperty("role", "muted")
             footer.addWidget(due_label)
 
-        stages = QHBoxLayout()
-        self.status_combo = Choice(2,mode="stage")
-        for value in TASK_STATUSES:
-            self.status_combo.addItem(STATUS_LABELS[value], value)
-        self.status_combo.setCurrentIndex(
-            max(self.status_combo.findData(task.get("status", "todo")), 0)
-        )
-        self._set_done_status_enabled(not task.get("has_subtasks"))
-        self.status_combo.currentIndexChanged.connect(self._on_status_changed)
-        stages.addWidget(self.status_combo)
-
         layout.addLayout(header)
         layout.addLayout(footer)
-        layout.addLayout(stages)
+        self.setCursor(Qt.OpenHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setToolTip("Перетащите в другой столбец или нажмите Ctrl + ← / →")
+        self._origin = None
+        if task.get("has_subtasks"):
+            hint = QLabel("Есть незавершённые подзадачи")
+            hint.setWordWrap(True)
+            hint.setProperty("role", "muted")
+            layout.addWidget(hint)
 
-    def _set_done_status_enabled(self, enabled: bool):
-        done_index = self.status_combo.findData(STATUS_DONE)
-        if done_index >= 0:
-            self.status_combo.model().item(done_index).setEnabled(enabled)
-
-    def _on_status_changed(self, _index: int):
-        status = self.status_combo.currentData()
-        old_status = self.task.get("status", "todo")
-        if status == old_status:
-            return
-        if status == STATUS_DONE and self.task.get("has_subtasks"):
-            self.set_status(old_status)
-            return
-        self.task["status"] = status
-        self.status_changed.emit(self._task_id(), status, old_status)
-
-    def _task_id(self) -> int:
-        return int(self.task.get("id") or 0)
-
-    def set_status(self, status: str):
-        self.status_combo.blockSignals(True)
-        self.status_combo.setCurrentIndex(
-            max(self.status_combo.findData(status), 0)
+    def can_move(self, status):
+        return (
+            self.isEnabled()
+            and status in TASK_STATUSES
+            and status != self.task["status"]
+            and not (status == STATUS_DONE and self.task.get("has_subtasks"))
         )
-        self.status_combo.blockSignals(False)
-        self.task["status"] = status
 
-    def set_status_enabled(self, enabled: bool):
-        self.status_combo.setEnabled(enabled)
+    def move_to(self, status):
+        if self.can_move(status):
+            self.status_changed.emit(int(self.task["id"]), status, self.task["status"])
+
+    def keyPressEvent(self, event):
+        if event.modifiers() & Qt.ControlModifier and event.key() in (
+            Qt.Key_Left,
+            Qt.Key_Right,
+        ):
+            i = TASK_STATUSES.index(self.task["status"]) + (
+                1 if event.key() == Qt.Key_Right else -1
+            )
+            if 0 <= i < len(TASK_STATUSES):
+                self.move_to(TASK_STATUSES[i])
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self._origin = event.position().toPoint()
+            self.setFocus()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._origin = None
+        super().mouseReleaseEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._origin is None or not event.buttons() & Qt.LeftButton:
+            return
+        if (
+            event.position().toPoint() - self._origin
+        ).manhattanLength() < QApplication.startDragDistance():
+            return
+        drag = QDrag(self)
+        mime = QMimeData()
+        mime.setData("application/x-planner-task", str(self.task["id"]).encode())
+        drag.setMimeData(mime)
+        drag.setPixmap(self.grab())
+        drag.setHotSpot(self._origin)
+        self._origin = None
+        drag.exec(Qt.MoveAction)

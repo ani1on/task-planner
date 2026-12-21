@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 from client.api.client import ApiClient
 from client.api.mapper import task_view
 from client.api.models import Task
-from client.core.constants import STATUS_DONE, STATUS_LABELS, TASK_STATUSES
+from client.core.constants import STATUS_LABELS, TASK_STATUSES
 from client.core.worker import run_async
 from client.services.projects import ProjectService
 from client.services.tasks import TaskService
@@ -23,6 +23,45 @@ from client.ui.error_handler import error_message, handle_api_error
 from .base_page import BasePage
 
 
+class DropColumn(QFrame):
+    def __init__(self, status, board):
+        super().__init__()
+        self.board = board
+        self.status = status
+        self.setObjectName("KanbanColumn")
+        self.setAcceptDrops(True)
+        self.setMinimumHeight(285)
+
+    def _accept(self, event):
+        card = event.source()
+        return (
+            isinstance(card, KanbanCard)
+            and self.board._task_cards.get(card.task["id"]) is card
+            and card.can_move(self.status)
+        )
+
+    def _highlight(self, on):
+        self.setProperty("target", on)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+
+    def dragEnterEvent(self, event):
+        if self._accept(event):
+            self._highlight(True)
+            event.acceptProposedAction()
+
+    def dragLeaveEvent(self, event):
+        self._highlight(False)
+        event.accept()
+
+    def dropEvent(self, event):
+        self._highlight(False)
+        if self._accept(event):
+            event.acceptProposedAction()
+            event.source().move_to(self.status)
+
+
 class KanbanPage(BasePage):
     def __init__(
         self,
@@ -30,7 +69,7 @@ class KanbanPage(BasePage):
         user_id: int | None = None,
         parent=None,
     ):
-        super().__init__("Доска", "Выберите этап внизу карточки, чтобы переместить задачу")
+        super().__init__("Доска", "Перетащите задачу в нужный столбец  ·  Ctrl + ← / →")
 
         self.api = api
         self.user_id = user_id
@@ -38,6 +77,7 @@ class KanbanPage(BasePage):
         self.task_service = TaskService(api)
         self.project_service = ProjectService(api)
 
+        self.pending = set()
         self._task_models: dict[int, Task] = {}
         self._projects: list = []
         self._all_tasks: list[dict] = []
@@ -66,7 +106,7 @@ class KanbanPage(BasePage):
         subtask_parent_ids = {
             task.parent_task_id
             for task in tasks_data
-            if task.parent_task_id is not None
+            if task.parent_task_id is not None and not task.is_done
         }
         views = []
         for task in tasks_data:
@@ -81,9 +121,7 @@ class KanbanPage(BasePage):
             "projects": projects,
             "tasks": views,
             "models": {
-                task.id: task
-                for task in tasks_data
-                if task.parent_task_id is None
+                task.id: task for task in tasks_data if task.parent_task_id is None
             },
         }
 
@@ -157,11 +195,9 @@ class KanbanPage(BasePage):
             board.addWidget(self._build_column(column), 1)
 
         self.content_layout.addLayout(board, 1)
-        self.content_layout.addStretch()
 
     def _build_column(self, column: dict) -> QFrame:
-        frame = QFrame()
-        frame.setObjectName("KanbanColumn")
+        frame = DropColumn(column["key"], self)
 
         layout = QVBoxLayout(frame)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -180,12 +216,13 @@ class KanbanPage(BasePage):
         layout.addLayout(header)
 
         if not column["tasks"]:
-            layout.addWidget(EmptyState("Пусто"))
+            layout.addWidget(EmptyState("Перетащите сюда"))
         else:
             for task in column["tasks"]:
                 card = KanbanCard(task)
                 self._task_cards[int(task["id"])] = card
 
+                card.setEnabled(task["id"] not in self.pending)
                 card.status_changed.connect(self._change_task_status)
 
                 layout.addWidget(card)
@@ -204,34 +241,24 @@ class KanbanPage(BasePage):
         if card is None:
             return
 
-        if status == STATUS_DONE and card.task.get("has_subtasks"):
-            card.set_status(old_status)
+        if not card.can_move(status) or old_status != card.task["status"]:
             return
-
-        card.set_status_enabled(False)
+        self.pending.add(task_id)
+        card.task["status"] = status
+        self._render()
         run_async(
             self.task_service.update,
-            self._status_saved,
-            lambda error: self._status_update_failed(
-                task_id,
-                old_status,
-                error,
-            ),
+            lambda _: self._finish_move(task_id, status),
+            lambda error: self._finish_move(task_id, old_status, error),
             task_id,
             status=status,
         )
 
-    def _status_saved(self, _task: Task):
-        self.reload()
-
-    def _status_update_failed(
-        self,
-        task_id: int,
-        old_status: str,
-        error: Exception,
-    ):
-        card = self._task_cards.get(task_id)
-        if card is not None:
-            card.set_status(old_status)
-            card.set_status_enabled(True)
-        handle_api_error(error, self)
+    def _finish_move(self, task_id, status, error=None):
+        self.pending.discard(task_id)
+        for task in self._all_tasks:
+            if task["id"] == task_id:
+                task["status"] = status
+        self._render()
+        if error is not None:
+            handle_api_error(error, self)

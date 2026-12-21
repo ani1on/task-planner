@@ -1,11 +1,16 @@
 from datetime import datetime
 
-from PySide6.QtCore import QDate, QDateTime, QLocale, Qt, QTime
+from PySide6.QtCore import QDate, QDateTime, QTime
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QDateTimeEdit,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
+    QLabel,
     QPlainTextEdit,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -23,6 +28,7 @@ from client.ui.components import (
     TextInput,
 )
 from client.ui.components.choice import Choice
+from client.ui.components.dates import DateField
 
 from .base import BaseDialog
 
@@ -65,7 +71,7 @@ class TaskDialog(BaseDialog):
         self.require_due_date = require_due_date
 
         self.setWindowTitle("Новая задача" if task is None else "Редактирование задачи")
-        self.setMinimumWidth(600)
+        self.setMinimumWidth(808)
 
         self.layout.setContentsMargins(24, 22, 24, 20)
         self.layout.setSpacing(10)
@@ -127,28 +133,53 @@ class TaskDialog(BaseDialog):
         self.description_edit.setPlaceholderText(
             "Детали, критерии готовности, ссылки",
         )
-        self.description_edit.setFixedHeight(68)
+        self.description_edit.setMinimumHeight(108)
 
         self.description_field = FormField("Описание", self.description_edit)
 
-        self.layout.addWidget(self.title_field)
-        self.layout.addLayout(self._row(self.project_field, self.assignee_field))
-        self.layout.addWidget(self.status_field)
-        self.layout.addWidget(self.priority_field)
-        self.layout.addLayout(self._row(self.start_field, self.due_field))
-        dates = QHBoxLayout()
+        heading = QLabel(self.windowTitle())
+        heading.setObjectName("FormTitle")
+        self.layout.addWidget(heading)
+        columns = QHBoxLayout()
+        columns.setSpacing(24)
+        main = QVBoxLayout()
+        main.setSpacing(14)
+        main.addWidget(self.title_field)
+        main.addLayout(self._row(self.project_field, self.assignee_field))
+        main.addWidget(self.status_field)
+        main.addWidget(self.priority_field)
+        main.addWidget(self.description_field, 1)
+        schedule = QFrame()
+        schedule.setObjectName("Schedule")
+        dates_panel = QVBoxLayout(schedule)
+        dates_panel.setContentsMargins(16, 16, 16, 16)
+        dates_panel.setSpacing(14)
+        dates_panel.addWidget(self.start_field)
+        dates_panel.addWidget(self.due_field)
+        dates = QGridLayout()
+        columns.addLayout(main, 3)
+        columns.addWidget(schedule, 2)
+        self.layout.addLayout(columns)
+        QShortcut(QKeySequence("Ctrl+Return"), self).activated.connect(self.accept)
         for caption, days in [("Сегодня", 0), ("Завтра", 1), ("Через неделю", 7)]:
             shortcut = SecondaryButton(caption)
             shortcut.setAutoDefault(False)
             shortcut.clicked.connect(lambda _, offset=days: self.quick_due(offset))
-            dates.addWidget(shortcut)
+            dates.addWidget(shortcut, dates.count() // 2, dates.count() % 2)
         if not self.require_due_date:
             clear = SecondaryButton("Без срока")
             clear.setAutoDefault(False)
             clear.clicked.connect(lambda: self.due_check.setChecked(False))
-            dates.addWidget(clear)
-        self.layout.addLayout(dates)
-        self.layout.addWidget(self.description_field)
+            dates.addWidget(clear, 1, 1)
+        dates_panel.addLayout(dates)
+        hint = QLabel(
+            "Выберите дату в календаре или введите её с клавиатуры. Быстрые сроки ставятся на 23:59."
+        )
+        hint.setWordWrap(True)
+        hint.setProperty("role", "muted")
+        dates_panel.addWidget(hint)
+        dates_panel.addStretch()
+        self.layout.addSpacing(8)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
@@ -194,13 +225,28 @@ class TaskDialog(BaseDialog):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
 
-        check = QCheckBox("Указать")
+        check = QCheckBox()
+        check.setToolTip("Снять дату")
+        check.setAccessibleName(label)
         edit = cls._make_datetime_edit()
-        edit.setEnabled(False)
-        check.toggled.connect(edit.setEnabled)
+        pick = SecondaryButton("Выбрать дату", "calendar")
+        pick.setAutoDefault(False)
 
-        row.addWidget(check)
+        def select_date():
+            if edit.open_calendar():
+                check.setChecked(True)
+                edit.setFocus()
+
+        pick.clicked.connect(select_date)
+        check.toggled.connect(edit.setEnabled)
+        check.toggled.connect(edit.setVisible)
+        check.toggled.connect(check.setVisible)
+        check.toggled.connect(pick.setHidden)
+        edit.hide()
+        check.hide()
+        row.addWidget(pick, 1)
         row.addWidget(edit, 1)
+        row.addWidget(check)
 
         field = FormField(label, container)
 
@@ -208,11 +254,7 @@ class TaskDialog(BaseDialog):
 
     @staticmethod
     def _make_datetime_edit() -> QDateTimeEdit:
-        edit = QDateTimeEdit()
-        edit.setCalendarPopup(True)
-        edit.setDisplayFormat("dd.MM.yyyy HH:mm")
-        edit.setLocale(QLocale("ru_RU"))
-        edit.calendarWidget().setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+        edit = DateField()
         edit.setDateTime(QDateTime.currentDateTime())
         edit.setMinimumWidth(140)
 

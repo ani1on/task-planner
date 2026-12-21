@@ -1,0 +1,97 @@
+/* Shared workspace geometry and palette roles. */
+QFrame#Header, QFrame#WorkspaceTabs {
+    background: @surface;
+    border: none;
+}
+QFrame#WorkspaceTabs { border-bottom: 1px solid @edge; }
+QFrame#WorkspaceTabs QPushButton[nav="true"] {
+    padding: 0 8px;
+    text-align: center;
+    border-radius: 0;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: @muted;
+    font-size: 14px;
+}
+QFrame#WorkspaceTabs QPushButton[nav="true"]:hover { background: @soft; }
+QFrame#WorkspaceTabs QPushButton[nav="true"]:checked {
+    background: @surface;
+    color: @accent;
+    font-weight: 700;
+    border-bottom: 3px solid @accent;
+}
+QLabel#LogoMark, QLabel#AuthLogo {
+    color: white; background: @solid; border-radius: 12px; font-size: 22px;
+}
+QLabel#Logo { color: @text; font-size: 19px; font-weight: 700; }
+QFrame#Header QLabel[role="card-title"] { font-size: 13px; font-weight: 400; color: @muted; }
+QPushButton#ProfileName { padding: 4px; font-weight: 600; }
+QPushButton#Jump, QPushButton#ThemeButton {
+    background: @canvas; color: @muted; border: 1px solid @edge; border-radius: 10px;
+    padding: 8px 12px; font-size: 13px;
+}
+QPushButton#ThemeButton { padding: 3px; }
+QPushButton#Jump:hover, QPushButton#ThemeButton:hover, QPushButton#ProfileName:hover { background: @soft; color: @accent; }
+QWidget#Page, QWidget#PageBody, QStackedWidget, QWidget#AuthScreen { background: @canvas; }
+QLabel#PageTitle, QLabel#FormTitle { color: @text; font-size: 25px; font-weight: 700; }
+QLabel#PageSubtitle, QLabel[role="muted"] { color: @muted; font-size: 13px; }
+QLabel[role="card-title"], QLabel[role="section-title"] { color: @text; }
+QDialog, QDialog#SearchDialog { background: @surface; }
+QFrame#Schedule, QFrame#KanbanColumn { background: @canvas; border-radius: 15px; border: 1px solid @edge; }
+QFrame[component="task"], QFrame[component="card"], QFrame#AuthCard {
+    background: @surface; border: 1px solid @edge; border-radius: 14px;
+}
+QFrame[component="task"]:hover, QFrame[component="card"][clickable="true"]:hover { border-color: @accent; }
+QFrame#Overview { background: #193744; border-radius: 18px; }
+QLabel#StatName { color: #c4dbe2; font-size: 14px; }
+QLabel#StatNumber { color: #ffffff; font-size: 30px; font-weight: 700; }
+QLabel#StatNumber[kind="success"] { color: #79e1c0; }
+QLabel#StatNumber[kind="danger"] { color: #ffb59d; }
+QLabel#Ring { color: #ffffff; font-weight: 700; font-size: 18px; }
+QPushButton[variant="primary"] { background: @solid; color: white; border-radius: 10px; padding: 10px 16px; }
+QPushButton[variant="primary"]:hover { background: @hover; }
+QPushButton[variant="secondary"], QPushButton[chip="true"] {
+    color: @text; background: @surface; border: 1px solid @edge; border-radius: 9px; padding: 8px 12px;
+}
+QPushButton[variant="secondary"]:hover, QPushButton[chip="true"]:hover { color: @accent; background: @soft; }
+QPushButton[variant="secondary"]:disabled { color: @muted; background: @canvas; }
+QPushButton[chip="true"]:checked { background: @solid; color: white; border-color: @solid; }
+QLineEdit, QLineEdit#SearchInput, QPlainTextEdit, QDateTimeEdit, QTimeEdit, QSpinBox {
+    color: @text; background: @surface; border-radius: 9px; padding: 8px; border: 1px solid @edge;
+    selection-background-color: @solid; selection-color: white;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QDateTimeEdit:focus, QTimeEdit:focus, QSpinBox:focus { border-color: @accent; }
+QDateTimeEdit:disabled { background: @canvas; color: @muted; }
+QPushButton[choice="true"] { border-color: @edge; background: @canvas; color: @text; }
+QPushButton[choice="true"]:checked, QPushButton[choice="true"]:hover, QPushButton[choice="true"]:focus {
+    color: @accent; background: @soft; border-color: @accent;
+}
+QPushButton#Lookup { text-align: left; background: @surface; color: @text; border: 1px solid @edge; padding: 9px; }
+QPushButton#Lookup:hover, QPushButton#Lookup:focus { color: @accent; border-color: @accent; }
+QPushButton#ClearChoice { color: @muted; padding: 0; font-size: 20px; }
+QPushButton#ClearChoice:hover { color: @accent; background: @soft; }
+QListWidget#Results { background: @surface; color: @text; }
+QListWidget#Results::item { padding: 12px 14px; }
+QListWidget#Results::item:selected, QListWidget#Results::item:hover { background: @soft; color: @accent; }
+QPushButton#Day { background: transparent; padding: 0; color: @text; border: none; border-radius: 9px; }
+QPushButton#Day[today="true"] { border: 1px solid @accent; }
+QPushButton#Day:hover, QPushButton#Day:focus { background: @soft; color: @accent; }
+QPushButton#Day:disabled { color: @edge; }
+QPushButton#Day:checked { background: @solid; color: white; font-weight: 700; }
+QToolButton[panel="true"] { color: @muted; }
+QToolButton[panel="true"]:checked, QToolButton[panel="true"]:hover { background: @soft; color: @accent; }
+QCheckBox::indicator { width: 18px; height: 18px; border-radius: 6px; border: 1px solid @muted; background: @surface; }
+QCheckBox::indicator:checked { border: 1px solid @solid; background: @solid; image: url("@tick"); }
+QCheckBox::indicator:disabled { border-color: @edge; }
+QPushButton[choice="true"] { padding: 7px 5px; }
+QPushButton[stage="true"] { padding: 5px 3px; }
+QPushButton[choice="true"]:disabled { color: @muted; background: @canvas; }
+QListWidget#Tiles { background: @surface; color: @text; border: none; outline: 0; }
+QListWidget#Tiles::item { background: @canvas; border-radius: 12px; border: 1px solid @edge; padding: 6px; }
+QListWidget#Tiles::item:selected, QListWidget#Tiles::item:hover { background: @soft; color: @accent; border: 1px solid @accent; }
+
+QFrame#NotificationsOverlay { background: @surface; border: 1px solid @edge; border-radius: 14px; }
+QFrame#NotificationsOverlay QPushButton { font-size: 12px; padding: 5px 8px; }
+QFrame#NotificationsOverlay QScrollArea, QFrame#NotificationsOverlay QScrollArea > QWidget > QWidget { background: @surface; }
+QFrame#KanbanColumn[target="true"] { border: 2px solid @accent; background: @soft; }
+QFrame[component="task"]:focus { border: 2px solid @accent; }

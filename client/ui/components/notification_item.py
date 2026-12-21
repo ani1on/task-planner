@@ -16,8 +16,8 @@ class NotificationItem(QFrame):
         self.setProperty("unread", not notification.is_read)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setSpacing(8)
 
         dot = QLabel()
         dot.setFixedSize(8, 8)
@@ -30,7 +30,7 @@ class NotificationItem(QFrame):
         )
 
         content = QVBoxLayout()
-        content.setSpacing(5)
+        content.setSpacing(3)
 
         heading = QHBoxLayout()
         heading.setSpacing(10)
@@ -62,7 +62,8 @@ class NotificationItem(QFrame):
         actions.addStretch()
 
         if not notification.is_read:
-            mark_read = QPushButton("Отметить прочитанным")
+            mark_read = QPushButton("Прочитать")
+            mark_read.setAccessibleName("Отметить прочитанным")
             mark_read.setProperty("notificationAction", "true")
             mark_read.setCursor(Qt.CursorShape.PointingHandCursor)
             mark_read.clicked.connect(
