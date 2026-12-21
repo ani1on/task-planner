@@ -1,4 +1,4 @@
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from: str = "no-reply@task-planner.local"
     smtp_use_tls: bool = True
+
+    @field_validator("database_url")
+    @classmethod
+    def select_postgres_driver(cls, url: str) -> str:
+        # Managed Postgres URLs omit the SQLAlchemy driver.
+        scheme, separator, address = url.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+psycopg2://{address}"
+        return url
 
     @model_validator(mode="after")
     def validate_production(self):
