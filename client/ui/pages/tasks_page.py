@@ -54,7 +54,7 @@ def matches_filter(task: dict, key: str) -> bool:
         return False
 
     if key == "today":
-        return due_at.date() == date.today()  # noqa: DTZ011
+        return due_at.date() == date.today()
 
     if key == "overdue":
         return not task.get("done") and due_at < datetime.now().astimezone()
