@@ -178,7 +178,7 @@ class CalendarPage(TaskActionsMixin, BasePage):
         self.event_service = EventService(api)
         self.reminder_service = ReminderService(api)
 
-        self.today = date.today()  # noqa: DTZ011
+        self.today = date.today()
         self.year = self.today.year
         self.month = self.today.month
 
@@ -345,7 +345,7 @@ class CalendarPage(TaskActionsMixin, BasePage):
         self.reload()
 
     def _go_today(self):
-        self.today = date.today()  # noqa: DTZ011
+        self.today = date.today()
         self.year = self.today.year
         self.month = self.today.month
         self._selected_task_id = None
